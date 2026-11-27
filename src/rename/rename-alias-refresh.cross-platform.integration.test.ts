@@ -83,6 +83,7 @@ interface RenameAliasResult {
   readonly referencingNoteContentAfter: string;
   readonly referencingNoteContentBefore: string;
   readonly resolvedLinkPath: null | string;
+  readonly staleCacheReport: string;
 }
 
 /*
@@ -127,7 +128,7 @@ describe('Renaming a note whose backlink aliases its old base name', () => {
          * genuinely run long belongs in `pollInObsidian`, with Node doing the waiting, as the two note-move
          * suites here now do.
          */
-        const WAIT_TIMEOUT_IN_MILLISECONDS = 8000;
+        const WAIT_TIMEOUT_IN_MILLISECONDS = 6000;
 
         const apiRecord = (window as PluginApiRegistryHostLike).__obsidianLib?.pluginApiRegistry?.value?.records?.[pluginId]
           ?.find((candidate) => !candidate.isRevoked);
@@ -192,6 +193,8 @@ describe('Renaming a note whose backlink aliases its old base name', () => {
         try {
           // Obsidian otherwise asks for confirmation through a modal, which would stall a headless run.
           app.vault.setConfig('alwaysUpdateLinks', true);
+          // Saved at once: a config reload copies `app.json` over an unsaved value (see AGENTS.md).
+          await app.vault.saveConfig();
 
           // Both are the plugin's own defaults, stated so the scenario cannot silently drift with them.
           await applySettings({
@@ -212,13 +215,17 @@ describe('Renaming a note whose backlink aliases its old base name', () => {
           const referencingNoteContentBefore = await app.vault.read(referencingNote);
 
           await app.fileManager.renameFile(target, NEW_TARGET);
-          // The handler rewrites the backlinks on its own queue, which this drains.
-          await flushQueue();
           await waitUntil({
             message: 'the backlink is rewritten after the rename',
             predicate: async () => (await app.vault.read(referencingNote)) !== referencingNoteContentBefore,
             timeoutInMilliseconds: WAIT_TIMEOUT_IN_MILLISECONDS
           });
+          /*
+           * Drained AFTER the rewrite is seen, never straight after `renameFile`: the handler enqueues its
+           * work from the vault's `rename` event, so a drain on the next line covers an empty queue. Once the
+           * rewrite is on disk, what is left is the tail of that same operation.
+           */
+          await flushQueue();
 
           const referencingNoteContentAfter = await app.vault.read(referencingNote);
 
@@ -226,19 +233,52 @@ describe('Renaming a note whose backlink aliases its old base name', () => {
            * Resolved rather than matched as text: Obsidian rewrites using the vault's configured link
            * format, so a folder-qualified link legitimately comes back as a shortest-path one. A text
            * assertion would fail on a correct rewrite.
+           *
+           * The text on disk changing does not mean the metadata cache has re-parsed it: until it does, the
+           * cache still holds the OLD link, whose target no longer exists, and it resolves to `null` (seen
+           * once in an after-layout-ready desktop aggregate, 2026-11-26). So the cached link is waited on
+           * first, as `rename-link-update` does. A timeout falls through, so a link that never resolves is
+           * reported by the expectation, with what the cache held, rather than as a bare wait failure.
            */
-          const link = app.metadataCache.getFileCache(referencingNote)?.links?.[0];
-          const resolvedLinkPath = link
-            ? app.metadataCache.getFirstLinkpathDest(link.link, REFERENCING_NOTE)?.path ?? null
-            : null;
+          function resolveFirstLink(): null | string {
+            const firstLink = app.metadataCache.getFileCache(referencingNote)?.links?.[0];
+            return firstLink
+              ? app.metadataCache.getFirstLinkpathDest(firstLink.link, REFERENCING_NOTE)?.path ?? null
+              : null;
+          }
+
+          try {
+            await waitUntil({
+              message: 'the metadata cache holds the rewritten link',
+              predicate: () => resolveFirstLink() !== null,
+              timeoutInMilliseconds: WAIT_TIMEOUT_IN_MILLISECONDS
+            });
+          } catch {
+            // Reported by the expectation on `resolvedLinkPath`.
+          }
+
+          const resolvedLinkPath = resolveFirstLink();
+          const cachedLinks = app.metadataCache.getFileCache(referencingNote)?.links?.map((cachedLink) => cachedLink.original) ?? [];
+          const staleCacheReport = resolvedLinkPath === null
+            ? [
+              `note on disk ${JSON.stringify(referencingNoteContentAfter)}`,
+              `cached links ${JSON.stringify(cachedLinks)}`,
+              `metadata cache ${app.metadataCache.isCacheClean() ? 'clean' : 'NOT clean'}`,
+              `target at ${target.path}`,
+              `${NEW_TARGET} ${app.vault.getAbstractFileByPath(NEW_TARGET) ? 'indexed' : 'NOT indexed'}`
+            ].join('; ')
+            : '';
 
           return {
             referencingNoteContentAfter,
             referencingNoteContentBefore,
-            resolvedLinkPath
+            resolvedLinkPath,
+            staleCacheReport
           };
         } finally {
           app.vault.setConfig('alwaysUpdateLinks', originalAlwaysUpdateLinks);
+          // Saved at once, so a config reload cannot put this suite's value back for the next suite.
+          await app.vault.saveConfig();
           /*
            * Through the adapter, as the conflicting-plugin suite does: a fixture teardown must not travel
            * back through the very delete path this plugin patches, which would make the cleanup part of
@@ -256,7 +296,7 @@ describe('Renaming a note whose backlink aliases its old base name', () => {
     });
 
     expect(result.referencingNoteContentBefore).toContain('|2]]');
-    expect(result.resolvedLinkPath).toBe('rdh-alias-refresh/222.md');
+    expect(result.resolvedLinkPath, result.staleCacheReport).toBe('rdh-alias-refresh/222.md');
 
     /*
      * The alias must be refreshed to the NEW base name, never left stale as `|2`. Real Obsidian normalizes
