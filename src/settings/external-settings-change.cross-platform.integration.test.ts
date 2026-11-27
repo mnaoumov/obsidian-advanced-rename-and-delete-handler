@@ -52,6 +52,7 @@ const REPORTED_DATA = {
   // Added after the report.
   shouldUpdateBasesReferences: false,
   shouldUpdateFileNameAliases: true,
+  shouldUpdateFrontmatterPaths: false,
   shouldUpdateHtmlLinks: false,
   shouldWarnAboutPathsInSettings: false,
   treatAsAttachmentExtensions: ['.excalidraw.md']

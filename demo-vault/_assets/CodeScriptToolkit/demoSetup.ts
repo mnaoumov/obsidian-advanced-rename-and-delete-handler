@@ -21,8 +21,9 @@ const FRAMED_PATH = 'Notes/Framed picture.md';
 const PICTURE_PATH = 'Notes/_attachments/picture.png';
 const RENAMED_PICTURE_PATH = 'Notes/_attachments/picture renamed.png';
 const LINKS_BASE_PATH = 'Notes/Links to the target.base';
+const CITING_PATH = 'Notes/Cites the target by path.md';
 
-// The plugin rewrites HTML paths and Bases references once renames have stopped for a second; this leaves room for that.
+// The plugin rewrites HTML paths, Bases references and frontmatter paths once renames have stopped for a second; this leaves room for that.
 const HTML_REWRITE_WAIT_IN_MILLISECONDS = 1500;
 
 // Deepest last, so each folder's parent already exists when it is created.
@@ -43,6 +44,7 @@ interface DemoSettingsPatch {
   readonly shouldShowLinkUpdateNotice?: boolean;
   readonly shouldUpdateBasesReferences?: boolean;
   readonly shouldUpdateFileNameAliases?: boolean;
+  readonly shouldUpdateFrontmatterPaths?: boolean;
   readonly shouldUpdateHtmlLinks?: boolean;
   readonly shouldWarnAboutPathsInSettings?: boolean;
   readonly treatAsAttachmentExtensions?: string[];
@@ -155,6 +157,19 @@ export function printVaultTree(app: App): string {
   const lines: string[] = [];
   appendFolder(app.vault.getRoot(), '', lines);
   return lines.join('\n');
+}
+
+/**
+ * Reads the note that names the target note by its plain path in its frontmatter, once the rename batch has settled,
+ * so you can see whether the path followed the note.
+ *
+ * @param app - The Obsidian app.
+ * @returns The note's content.
+ */
+export async function readCitingNote(app: App): Promise<string> {
+  await waitForHtmlRewrite();
+  const note = app.vault.getFileByPath(CITING_PATH);
+  return note ? (await app.vault.read(note)) : 'The citing note is missing.';
 }
 
 /**

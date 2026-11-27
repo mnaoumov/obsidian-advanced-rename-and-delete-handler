@@ -46,6 +46,7 @@ describe('PluginSettings', () => {
 
       expect(settings.shouldUpdateHtmlLinks).toBe(false);
       expect(settings.shouldUpdateBasesReferences).toBe(false);
+      expect(settings.shouldUpdateFrontmatterPaths).toBe(false);
       expect(settings.shouldWarnAboutPathsInSettings).toBe(false);
     });
 

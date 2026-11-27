@@ -228,6 +228,24 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
           }),
           this.settingEx({
             desc: createFragment((f) => {
+              f.appendText('Whether a rename or move also rewrites a plain-text path held in a frontmatter property, such as ');
+              appendCodeBlock(f, 'source: sources/meeting.md');
+              f.appendText('. Obsidian updates only the links in properties, not bare paths.');
+              f.createEl('br');
+              f.appendText('Only a value equal to the old path, extension included, is rewritten.');
+            }),
+            name: 'Should update plain paths in frontmatter',
+            render: (setting) => {
+              setting.addToggle((toggle) => {
+                this.bind({
+                  propertyName: 'shouldUpdateFrontmatterPaths',
+                  valueComponent: toggle
+                });
+              });
+            }
+          }),
+          this.settingEx({
+            desc: createFragment((f) => {
               f.appendText('Whether a rename or move that leaves its old path in the settings of Obsidian or another plugin, such as a templates folder, ends with a notice naming each setting.');
               f.createEl('br');
               f.appendText('Nothing is changed for you: a plugin keeps its settings in memory and would overwrite a fix made under it.');

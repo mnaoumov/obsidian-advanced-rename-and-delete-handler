@@ -190,6 +190,45 @@ Manual equivalent: turn on **Should update references inside Bases**, rename `No
 - `shouldUpdateBasesReferences`
   - whether a rename rewrites the references it broke inside every `.base` file and every `base` code block: `file.inFolder("...")`, `file.path.startsWith("...")`, `file.path`, `file.name` and `file.basename` comparisons, `link("...")`, and `[[...]]` written inside a string, in the filters, the formulas and each view's filters. A path follows the rename of its file or of a folder above it, and a link keeps its form. A note named by its bare name is left alone, and named in a notice, when another file still has that name, because the old name may then mean that file. Off by default.
 
+## Plain paths in frontmatter
+
+Obsidian updates a property only when its value is a link. [Cites the target by path](<./Notes/Cites the target by path.md>) names the target in its `source` property as a bare path, `Notes/Target note.md`, so renaming the note leaves that value naming a note that is gone. Turn the rewrite on, rename the note, and read the citing note:
+
+```code-button
+---
+caption: Turn on frontmatter path updates (off by default)
+---
+await require('/demoSetup.ts').changeSettings(app, { shouldUpdateFrontmatterPaths: true });
+```
+
+```code-button
+---
+caption: Rename the target note the property names
+---
+await require('/demoSetup.ts').renameTargetNote(app);
+console.log(await require('/demoSetup.ts').readCitingNote(app));
+```
+
+```code-button
+---
+caption: Rename the note the property names back
+---
+await require('/demoSetup.ts').restoreVault(app);
+console.log(await require('/demoSetup.ts').readCitingNote(app));
+```
+
+```code-button
+---
+caption: Turn frontmatter path updates off again (the default)
+---
+await require('/demoSetup.ts').changeSettings(app, { shouldUpdateFrontmatterPaths: false });
+```
+
+Manual equivalent: turn on **Should update plain paths in frontmatter**, rename `Notes/Target note.md` in the File Explorer, open `Notes/Cites the target by path.md`, and rename the note back afterwards.
+
+- `shouldUpdateFrontmatterPaths`
+  - whether a rename rewrites a frontmatter value, at any depth of a property, that equals the renamed file's old path exactly, extension and case included. A value that only contains the path, leaves out the extension or starts with `/` is left alone, and so is a value naming a folder, since a folder's name is too often an ordinary word. The note's body is never touched. Off by default.
+
 ## Where this leaves Obsidian's own behavior
 
 With `shouldHandleRenames` on, this plugin replaces Obsidian's link update rather than running beside it. That is why only one plugin in a vault may own rename handling, and why this one does nothing at all while another plugin that also owns it is enabled at a version that still handles renames itself. It stays enabled and tells you in its settings tab which plugin it is waiting for; update that one and this plugin resumes on its own, with no restart.

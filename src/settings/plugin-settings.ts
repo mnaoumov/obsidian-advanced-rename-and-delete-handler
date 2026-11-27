@@ -119,6 +119,15 @@ export class PluginSettings {
   public shouldUpdateFileNameAliases = true;
 
   /**
+   * Whether a rename rewrites a plain-text path a note's frontmatter holds, such as `source: sources/meeting.md`,
+   * when the value equals the renamed file's old path.
+   *
+   * Obsidian's link update rewrites only bracketed links in properties. Off by default like every behavior here. Not
+   * in the published API, since no consumer ever owned it.
+   */
+  public shouldUpdateFrontmatterPaths = false;
+
+  /**
    * Whether a rename rewrites the HTML `src` and `href` paths it broke, such as `<img src="assets/x.png">`.
    *
    * Obsidian resolves such a path like a link but never updates it. Off by default like every behavior here, and
