@@ -41,6 +41,7 @@ const EXPECTED_PROPERTY_NAMES = [
   'shouldDeleteConflictingAttachments',
   'shouldShowLinkUpdateNotice',
   'shouldUpdateHtmlLinks',
+  'shouldUpdateBasesReferences',
   'shouldWarnAboutPathsInSettings',
   'shouldHandleDeletions',
   'emptyFolderBehavior',

@@ -1,0 +1,6 @@
+filters:
+  and:
+    - file.hasLink(link("Target note"))
+views:
+  - type: table
+    name: Notes linking the target

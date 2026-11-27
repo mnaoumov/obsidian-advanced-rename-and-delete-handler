@@ -105,6 +105,15 @@ export class PluginSettings {
   public shouldShowLinkUpdateNotice = true;
 
   /**
+   * Whether a rename rewrites the references inside Bases it broke, such as `file.inFolder("Projects")` or
+   * `link("Plan")` in a `.base` file or a `base` code block.
+   *
+   * Obsidian's link update never reads a base's filters or formulas. Off by default like every behavior here. Not in
+   * the published API, since no consumer ever owned it.
+   */
+  public shouldUpdateBasesReferences = false;
+
+  /**
    * Whether renaming a note rewrites the display text of the links that pointed at its old name.
    */
   public shouldUpdateFileNameAliases = true;

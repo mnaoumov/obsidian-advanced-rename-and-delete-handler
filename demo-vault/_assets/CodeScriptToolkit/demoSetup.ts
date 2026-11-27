@@ -20,8 +20,9 @@ const SHARED_PATH = 'Notes/Shares the picture.md';
 const FRAMED_PATH = 'Notes/Framed picture.md';
 const PICTURE_PATH = 'Notes/_attachments/picture.png';
 const RENAMED_PICTURE_PATH = 'Notes/_attachments/picture renamed.png';
+const LINKS_BASE_PATH = 'Notes/Links to the target.base';
 
-// The plugin rewrites HTML paths once renames have stopped for a second; this leaves room for that.
+// The plugin rewrites HTML paths and Bases references once renames have stopped for a second; this leaves room for that.
 const HTML_REWRITE_WAIT_IN_MILLISECONDS = 1500;
 
 // Deepest last, so each folder's parent already exists when it is created.
@@ -40,6 +41,7 @@ interface DemoSettingsPatch {
   readonly shouldRenameAttachmentFolder?: boolean;
   readonly shouldRescueSharedAttachments?: boolean;
   readonly shouldShowLinkUpdateNotice?: boolean;
+  readonly shouldUpdateBasesReferences?: boolean;
   readonly shouldUpdateFileNameAliases?: boolean;
   readonly shouldUpdateHtmlLinks?: boolean;
   readonly shouldWarnAboutPathsInSettings?: boolean;
@@ -164,6 +166,19 @@ export function printVaultTree(app: App): string {
 export async function readFramedNote(app: App): Promise<string> {
   const note = app.vault.getFileByPath(FRAMED_PATH);
   return note ? (await app.vault.read(note)) : 'The framed note is missing.';
+}
+
+/**
+ * Reads the base that lists the notes linking the target note, once the rename batch has settled, so you can see
+ * whether its `link()` followed the note.
+ *
+ * @param app - The Obsidian app.
+ * @returns The base's content.
+ */
+export async function readLinksBase(app: App): Promise<string> {
+  await waitForHtmlRewrite();
+  const base = app.vault.getFileByPath(LINKS_BASE_PATH);
+  return base ? (await app.vault.read(base)) : 'The base is missing.';
 }
 
 /**
