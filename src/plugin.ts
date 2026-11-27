@@ -23,6 +23,7 @@ import {
   CONSISTENT_ATTACHMENTS_AND_LINKS_PLUGIN_NAME
 } from './coexistence/consistent-attachments-and-links.ts';
 import { DeleteEmptyFoldersCommandHandler } from './empty-folders/delete-empty-folders-command-handler.ts';
+import { FrontmatterPathUpdater } from './frontmatter-paths/frontmatter-path-updater.ts';
 import { HtmlLinkUpdater } from './html-links/html-link-updater.ts';
 import { PluginApiImpl } from './plugin-api/plugin-api-impl.ts';
 import {
@@ -258,6 +259,11 @@ export class Plugin extends PluginBase {
       pluginNoticeComponent: this.pluginNoticeComponent,
       pluginSettingsComponent
     });
+    const frontmatterPathUpdater = new FrontmatterPathUpdater({
+      app: this.app,
+      pluginNoticeComponent: this.pluginNoticeComponent,
+      pluginSettingsComponent
+    });
     const settingsPathWarner = new SettingsPathWarner({
       app: this.app,
       pluginNoticeComponent: this.pluginNoticeComponent,
@@ -270,6 +276,7 @@ export class Plugin extends PluginBase {
         handlers: [
           htmlLinkUpdater.handleRenames.bind(htmlLinkUpdater),
           basesReferenceUpdater.handleRenames.bind(basesReferenceUpdater),
+          frontmatterPathUpdater.handleRenames.bind(frontmatterPathUpdater),
           settingsPathWarner.handleRenames.bind(settingsPathWarner)
         ]
       })

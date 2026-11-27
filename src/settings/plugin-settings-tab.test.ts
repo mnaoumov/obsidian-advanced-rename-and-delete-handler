@@ -42,6 +42,7 @@ const EXPECTED_PROPERTY_NAMES = [
   'shouldShowLinkUpdateNotice',
   'shouldUpdateHtmlLinks',
   'shouldUpdateBasesReferences',
+  'shouldUpdateFrontmatterPaths',
   'shouldWarnAboutPathsInSettings',
   'shouldHandleDeletions',
   'emptyFolderBehavior',
