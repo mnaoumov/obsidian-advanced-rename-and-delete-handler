@@ -585,7 +585,7 @@ describe('A note edited by another plugin while it is being moved', () => {
      */
     async function stageVaultConfigs(): Promise<VaultConfigSnapshot> {
       return await evalInObsidian({
-        callback({ app }): VaultConfigSnapshot {
+        async callback({ app }): Promise<VaultConfigSnapshot> {
           const snapshot: VaultConfigSnapshot = {
             alwaysUpdateLinks: app.vault.getConfig('alwaysUpdateLinks'),
             attachmentFolderPath: app.vault.getConfig('attachmentFolderPath'),
@@ -597,6 +597,8 @@ describe('A note edited by another plugin while it is being moved', () => {
           app.vault.setConfig('alwaysUpdateLinks', true);
           // See the file header: the default shortest-path format would leave every rewritten link textually identical.
           app.vault.setConfig('newLinkFormat', 'absolute');
+          // Saved at once, like the restore: a config reload before the debounced save would put the old values back.
+          await app.vault.saveConfig();
 
           return snapshot;
         }
