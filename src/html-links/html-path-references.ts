@@ -71,6 +71,10 @@ const COMMENT_REG_EXP = /<!--[\s\S]*?-->|%%[\s\S]*?%%/g;
  * skipped, since Obsidian renders none of them as HTML, and so are values that cannot be a vault path: an empty
  * one, a fragment (`#top`), a protocol-relative URL (`//host`) and anything with a URL scheme (`https:`, `data:`).
  *
+ * Only `src` and `href` are read, because those are the attributes Obsidian resolves. A `<video poster>` is left as
+ * written, so it never names a vault file, and `<object>` is dropped from the rendered note altogether (measured on
+ * 1.15.1, 2026-11-26, in reading view and Live Preview).
+ *
  * @param content - The note's text.
  * @returns The references, in the order they appear.
  */
