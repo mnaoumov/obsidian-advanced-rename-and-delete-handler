@@ -57,18 +57,23 @@ A copy of the vault ships with every release. You can access it via any of the f
 | Plugin | Features | How `Advanced Rename and Delete Handler` differs |
 | --- | --- | --- |
 | [`Attachment Manager`](https://community.obsidian.md/plugins/attachment-manager) | Per-note attachment folder; rename/delete; pasted-image naming; visibility; overrides core settings | Same lifecycle goal; arbitrary existing layouts; shared attachments; include/exclude paths |
+| [`Base Path Updater`](https://community.obsidian.md/plugins/base-path-updater) | Rewrites folder paths in Bases filters and formulas after a folder move; undo history | Different targets: links, attachments and HTML paths in notes rather than Bases filters |
+| [`Bases Rename Sync`](https://community.obsidian.md/plugins/bases-rename-sync) | Rewrites `link()`, name and path references in `.base` files and base blocks on a rename | Different targets: links, attachments and HTML paths in notes rather than Bases references |
 | [`Consistent Attachments`](https://community.obsidian.md/plugins/consistent-attachments) | Moves/copies attachments on note moves; shared-file choices; orphan/placement scans | Broader lifecycle scope: deletions too |
 | [`Delete Note and Attachments`](https://github.com/mandavap/obsidian-delete-note-and-attachments) | Unlisted; explicit note-plus-embeds deletion; shared-use confirmation | Broader trigger: ordinary note deletion too |
 | [`File Bundles`](https://community.obsidian.md/plugins/file-bundles) (my plugin) | Declared locked bundles; move, rename, duplicate and delete together | Alternative grouping: derives attachments from links and configured folders |
 | [`Media Archive`](https://community.obsidian.md/plugins/media-archive) | Archives deleted/unused media; shared-use protection; two fixed folders | Different scope: each note's attachments and their lifecycle |
 | [`Move Files`](https://community.obsidian.md/plugins/move-files) | Command gathers linked files into a note-specific folder and updates links | Different trigger: follows renames automatically |
+| [`Note Attachment Folder`](https://community.obsidian.md/plugins/note-attachment-folder) | Same-name attachment folder per note; captures pastes; folder follows renames and moves; trashed with the note | Same lifecycle goal; any attachment layout rather than one folder per note; no paste capture |
 | [`Note Folder Autorename`](https://community.obsidian.md/plugins/note-folder-autorename) | Folder-note convention; folder follows note moves/renames | Different grouping: linked attachments rather than one companion folder |
+| [`Plain Path Relink`](https://community.obsidian.md/plugins/plain-path-relink) | Rewrites plain-text paths in frontmatter and inline code after a move; logs mentions left unchanged | Different paths: HTML `src` and `href` values; attachments and deletions too |
 | [`Remove Empty Assets`](https://community.obsidian.md/plugins/remove-empty-assets) | Periodic/startup/deletion cleanup of empty attachment folders | Broader cleanup: attachment files as well as folders |
 | [`Remove Empty Folders`](https://community.obsidian.md/plugins/remove-empty-folders) | Explorer action removes empty folders one level per run | Broader sweep: whole vault, deepest first, in one command |
+| [`Resource Link Refactor`](https://github.com/Todestrieb-0/Resource-Link-Refactor) | Unlisted; fixes attachment references after renames outside Obsidian; paths in properties and HTML attributes; optional attachment moves | Overlapping HTML paths; renames made inside Obsidian only; deletions too |
 | [`Strip Images`](https://community.obsidian.md/plugins/strip-images) | Command removes image embeds and trashes unshared images; note stays | Different trigger: cleans attachments after deleting a note |
 | [`Unlink on Delete`](https://community.obsidian.md/plugins/unlink-on-delete) | Turns incoming links into plain text when a file is deleted | Complementary cleanup: files left by a deletion rather than incoming links |
 
-Last searched for similar plugins on 2026-10-26.
+Last searched for similar plugins on 2026-11-26.
 
 ## For plugin developers
 
