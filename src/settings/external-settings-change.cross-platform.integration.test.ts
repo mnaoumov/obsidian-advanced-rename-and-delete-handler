@@ -49,8 +49,9 @@ const REPORTED_DATA = {
   shouldRescueSharedAttachments: false,
   // Added in issue #8, after the report.
   shouldShowLinkUpdateNotice: true,
-  shouldUpdateFileNameAliases: true,
   // Added after the report.
+  shouldUpdateBasesReferences: false,
+  shouldUpdateFileNameAliases: true,
   shouldUpdateHtmlLinks: false,
   shouldWarnAboutPathsInSettings: false,
   treatAsAttachmentExtensions: ['.excalidraw.md']

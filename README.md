@@ -43,7 +43,7 @@ A copy of the vault ships with every release. You can access it via any of the f
 - **Nothing, until you turn it on**, and a fresh install says so once. [01 Renaming a note](<./demo-vault/01 Renaming a note.md>)
 - **Links follow a renamed or moved note**, display text included, unless somebody gave the link their own words. [01 Renaming a note](<./demo-vault/01 Renaming a note.md>)
 - **Attachments travel with the note that owns them**, folder and all. [01 Renaming a note](<./demo-vault/01 Renaming a note.md>)
-- **Paths Obsidian never updates are looked after too**: HTML `src` and `href` paths are rewritten, and a path left in another plugin's settings is named in a notice. [01 Renaming a note](<./demo-vault/01 Renaming a note.md>)
+- **Paths Obsidian never updates are looked after too**: HTML `src` and `href` paths and the paths and links inside Bases filters and formulas are rewritten, and a path left in another plugin's settings is named in a notice. [01 Renaming a note](<./demo-vault/01 Renaming a note.md>)
 - **Deleting a note can clean up after it**: its own attachments and the folders left empty, plus a **Delete empty folders** command. [02 Deleting a note](<./demo-vault/02 Deleting a note.md>)
 - **An attachment two notes share is never deleted with one of them**, and can move to the note that still uses it. [03 Shared attachments](<./demo-vault/03 Shared attachments.md>)
 - **An `Excalidraw` drawing counts as an attachment, not a note**, as does any ending or `property:` match you add. [04 What counts as a note](<./demo-vault/04 What counts as a note.md>)
@@ -57,8 +57,8 @@ A copy of the vault ships with every release. You can access it via any of the f
 | Plugin | Features | How `Advanced Rename and Delete Handler` differs |
 | --- | --- | --- |
 | [`Attachment Manager`](https://community.obsidian.md/plugins/attachment-manager) | Per-note attachment folder; rename/delete; pasted-image naming; visibility; overrides core settings | Same lifecycle goal; arbitrary existing layouts; shared attachments; include/exclude paths |
-| [`Base Path Updater`](https://community.obsidian.md/plugins/base-path-updater) | Rewrites folder paths in Bases filters and formulas after a folder move; undo history | Different targets: links, attachments and HTML paths in notes rather than Bases filters |
-| [`Bases Rename Sync`](https://community.obsidian.md/plugins/bases-rename-sync) | Rewrites `link()`, name and path references in `.base` files and base blocks on a rename | Different targets: links, attachments and HTML paths in notes rather than Bases references |
+| [`Base Path Updater`](https://community.obsidian.md/plugins/base-path-updater) | Rewrites folder paths in Bases filters and formulas after a folder move; undo history | Overlapping Bases paths, plus links, attachments and HTML paths in notes; no undo history of its own |
+| [`Bases Rename Sync`](https://community.obsidian.md/plugins/bases-rename-sync) | Rewrites `link()`, name and path references in `.base` files and base blocks on a rename | Overlapping Bases references, plus links, attachments and HTML paths in notes |
 | [`Consistent Attachments`](https://community.obsidian.md/plugins/consistent-attachments) | Moves/copies attachments on note moves; shared-file choices; orphan/placement scans | Broader lifecycle scope: deletions too |
 | [`Delete Note and Attachments`](https://github.com/mandavap/obsidian-delete-note-and-attachments) | Unlisted; explicit note-plus-embeds deletion; shared-use confirmation | Broader trigger: ordinary note deletion too |
 | [`File Bundles`](https://community.obsidian.md/plugins/file-bundles) (my plugin) | Declared locked bundles; move, rename, duplicate and delete together | Alternative grouping: derives attachments from links and configured folders |

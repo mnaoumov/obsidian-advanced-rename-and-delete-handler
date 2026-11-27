@@ -151,6 +151,45 @@ Manual equivalent: turn on **Should update HTML links**, rename `Notes/_attachme
 - `shouldWarnAboutPathsInSettings`
   - whether a rename that leaves its old path in the settings of Obsidian or another plugin, such as a templates folder or a folder another plugin watches, ends with a notice naming each of those settings. It only warns: a plugin keeps its settings in memory and would overwrite a fix made under it, so you change the setting there yourself. Off by default.
 
+## References inside Bases
+
+Obsidian never updates the filters and formulas of a base either. [Links to the target](<./Notes/Links to the target.base>) lists the notes that link the target note through `file.hasLink(link("Target note"))`, and renaming the note leaves that filter naming a note that is gone, so the base comes back empty. Turn the rewrite on, rename the note, and read the base:
+
+```code-button
+---
+caption: Turn on Bases reference updates (off by default)
+---
+await require('/demoSetup.ts').changeSettings(app, { shouldUpdateBasesReferences: true });
+```
+
+```code-button
+---
+caption: Rename the target note the base links
+---
+await require('/demoSetup.ts').renameTargetNote(app);
+console.log(await require('/demoSetup.ts').readLinksBase(app));
+```
+
+```code-button
+---
+caption: Rename the note the base links back
+---
+await require('/demoSetup.ts').restoreVault(app);
+console.log(await require('/demoSetup.ts').readLinksBase(app));
+```
+
+```code-button
+---
+caption: Turn Bases reference updates off again (the default)
+---
+await require('/demoSetup.ts').changeSettings(app, { shouldUpdateBasesReferences: false });
+```
+
+Manual equivalent: turn on **Should update references inside Bases**, rename `Notes/Target note.md` in the File Explorer, open `Notes/Links to the target.base`, and rename the note back afterwards.
+
+- `shouldUpdateBasesReferences`
+  - whether a rename rewrites the references it broke inside every `.base` file and every `base` code block: `file.inFolder("...")`, `file.path.startsWith("...")`, `file.path`, `file.name` and `file.basename` comparisons, `link("...")`, and `[[...]]` written inside a string, in the filters, the formulas and each view's filters. A path follows the rename of its file or of a folder above it, and a link keeps its form. A note named by its bare name is left alone, and named in a notice, when another file still has that name, because the old name may then mean that file. Off by default.
+
 ## Where this leaves Obsidian's own behavior
 
 With `shouldHandleRenames` on, this plugin replaces Obsidian's link update rather than running beside it. That is why only one plugin in a vault may own rename handling, and why this one does nothing at all while another plugin that also owns it is enabled at a version that still handles renames itself. It stays enabled and tells you in its settings tab which plugin it is waiting for; update that one and this plugin resumes on its own, with no restart.

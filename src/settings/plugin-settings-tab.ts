@@ -208,6 +208,26 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
           }),
           this.settingEx({
             desc: createFragment((f) => {
+              f.appendText('Whether a rename or move also rewrites the paths and names it broke inside Bases, such as ');
+              appendCodeBlock(f, 'file.inFolder("Projects")');
+              f.appendText(' or ');
+              appendCodeBlock(f, 'link("Plan")');
+              f.appendText(', in a base file or a base code block. Obsidian never updates them, so the base comes back empty.');
+              f.createEl('br');
+              f.appendText('A file named by its bare name is left alone when another file still has that name.');
+            }),
+            name: 'Should update references inside Bases',
+            render: (setting) => {
+              setting.addToggle((toggle) => {
+                this.bind({
+                  propertyName: 'shouldUpdateBasesReferences',
+                  valueComponent: toggle
+                });
+              });
+            }
+          }),
+          this.settingEx({
+            desc: createFragment((f) => {
               f.appendText('Whether a rename or move that leaves its old path in the settings of Obsidian or another plugin, such as a templates folder, ends with a notice naming each setting.');
               f.createEl('br');
               f.appendText('Nothing is changed for you: a plugin keeps its settings in memory and would overwrite a fix made under it.');

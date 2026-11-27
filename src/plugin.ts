@@ -16,6 +16,7 @@ import { PluginEventSourceImpl } from '@mnaoumov/obsidian-lib/plugin/plugin-even
 
 import type { RenameDeleteHandlerSettings } from './rename-delete-handler/rename-delete-handler-component.ts';
 
+import { BasesReferenceUpdater } from './bases-references/bases-reference-updater.ts';
 import {
   CONSISTENT_ATTACHMENTS_AND_LINKS_DELETE_EMPTY_FOLDERS_VERSION_RANGE,
   CONSISTENT_ATTACHMENTS_AND_LINKS_PLUGIN_ID,
@@ -252,6 +253,11 @@ export class Plugin extends PluginBase {
       pluginNoticeComponent: this.pluginNoticeComponent,
       pluginSettingsComponent
     });
+    const basesReferenceUpdater = new BasesReferenceUpdater({
+      app: this.app,
+      pluginNoticeComponent: this.pluginNoticeComponent,
+      pluginSettingsComponent
+    });
     const settingsPathWarner = new SettingsPathWarner({
       app: this.app,
       pluginNoticeComponent: this.pluginNoticeComponent,
@@ -260,8 +266,12 @@ export class Plugin extends PluginBase {
     this.addChild(
       new RenameBatchComponent({
         app: this.app,
-        // The HTML rewrite first, so the settings scan reads the vault after it.
-        handlers: [htmlLinkUpdater.handleRenames.bind(htmlLinkUpdater), settingsPathWarner.handleRenames.bind(settingsPathWarner)]
+        // The vault rewrites first, so the settings scan reads the vault after them.
+        handlers: [
+          htmlLinkUpdater.handleRenames.bind(htmlLinkUpdater),
+          basesReferenceUpdater.handleRenames.bind(basesReferenceUpdater),
+          settingsPathWarner.handleRenames.bind(settingsPathWarner)
+        ]
       })
     );
 

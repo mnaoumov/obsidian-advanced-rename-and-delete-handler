@@ -74,6 +74,7 @@
   },
   "dependencies": {
     "@mnaoumov/obsidian-lib": "^11.0.0",
-    "@mnaoumov/typescript-lib": "^4.1.0"
+    "@mnaoumov/typescript-lib": "^4.1.0",
+    "yaml": "^2.9.1"
   }
 }
