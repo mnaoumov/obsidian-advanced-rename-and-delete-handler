@@ -750,7 +750,7 @@ describe('Moving a note with attachments', () => {
        */
       async function stageVaultConfigs(): Promise<VaultConfigSnapshot> {
         return await evalInObsidian({
-          callback({ app }): VaultConfigSnapshot {
+          async callback({ app }): Promise<VaultConfigSnapshot> {
             const snapshot: VaultConfigSnapshot = {
               alwaysUpdateLinks: app.vault.getConfig('alwaysUpdateLinks'),
               attachmentFolderPath: app.vault.getConfig('attachmentFolderPath'),
@@ -762,6 +762,14 @@ describe('Moving a note with attachments', () => {
             app.vault.setConfig('alwaysUpdateLinks', true);
             // See the file header: the default shortest-path format would leave every rewritten link textually identical.
             app.vault.setConfig('newLinkFormat', 'absolute');
+            /*
+             * Saved at once, like the restore. `setConfig` alone leaves the old values in `app.json` until the
+             * debounced save, and a config reload in that gap copies them back over memory. That is how the 30-embed
+             * case failed 3 runs of 3 in the after-layout-ready project (2026-11-25): its stall report read
+             * `attachmentFolderPath "/"` and `newLinkFormat "shortest"`, the values the 3-embed case's restore had
+             * just saved, so the handler resolved the note's attachment folder to the vault root and moved nothing.
+             */
+            await app.vault.saveConfig();
 
             return snapshot;
           }
