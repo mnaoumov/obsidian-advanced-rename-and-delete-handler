@@ -92,7 +92,7 @@ export async function createEmptyFolders(app: App): Promise<void> {
 /**
  * Runs the vault-wide sweep that removes every folder holding nothing.
  *
- * Manual equivalent: the **`Advanced Rename and Delete Handler`: Delete empty folders** entry in the
+ * Manual equivalent: the `Advanced Rename and Delete Handler: Delete empty folders` entry in the
  * Command Palette.
  *
  * @param app - The Obsidian app.
