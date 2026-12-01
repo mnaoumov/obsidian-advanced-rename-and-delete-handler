@@ -528,8 +528,8 @@ describe('Moving a note with attachments', () => {
                * seconds, because a queue that is still busy then is all the report needs to say.
                */
               const folderLines = [
-                ...await describeFolder(srcFolder),
-                ...await describeFolder(destinationFolder)
+                ...(await describeFolder(srcFolder)),
+                ...(await describeFolder(destinationFolder))
               ];
               const queueLine = await probeQueue();
               return [

@@ -31,7 +31,7 @@ const CODE_SCRIPT_TOOLKIT_SETTINGS = {
 // network I/O at all: an already-installed plugin is skipped.
 async function populate(): Promise<PopulateFilesParams> {
   return {
-    ...await buildDemoVaultPopulateAsync({
+    ...(await buildDemoVaultPopulateAsync({
       demoVaultPath: join(getRootFolder() ?? process.cwd(), 'demo-vault'),
       injectPlugins: [{
         data: CODE_SCRIPT_TOOLKIT_SETTINGS,
@@ -41,7 +41,7 @@ async function populate(): Promise<PopulateFilesParams> {
         minVersion: '15.0.0',
         pluginId: CODE_SCRIPT_TOOLKIT_PLUGIN_ID
       }]
-    }),
+    })),
     /*
      * This project brings its own `populate`, so it composes the harness plugin in by hand rather than
      * taking `@mnaoumov/obsidian-dev-toolkit/integration-test-vitest-global-setup` the way the other projects do.

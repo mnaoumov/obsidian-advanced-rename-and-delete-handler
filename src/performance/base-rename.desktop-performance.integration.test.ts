@@ -177,7 +177,7 @@ describe('base rename', () => {
               continue;
             }
             const cache = app.metadataCache.getFileCache(embedder);
-            for (const reference of [...cache?.links ?? [], ...cache?.embeds ?? [], ...cache?.frontmatterLinks ?? []]) {
+            for (const reference of [...(cache?.links ?? []), ...(cache?.embeds ?? []), ...(cache?.frontmatterLinks ?? [])]) {
               const target = app.metadataCache.getFirstLinkpathDest(reference.link.split('#', 1)[0] ?? '', embedder.path);
               if (target?.path === targetPath) {
                 resolvedReferenceCount++;
@@ -187,7 +187,7 @@ describe('base rename', () => {
             }
           }
           return {
-            consoleErrors: [...context.consoleErrors ?? []],
+            consoleErrors: [...(context.consoleErrors ?? [])],
             renameError: context.renameError ?? null,
             resolvedReferenceCount,
             unresolvedReferenceCount: unresolvedReferences.length,
