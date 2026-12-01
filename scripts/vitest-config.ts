@@ -143,7 +143,7 @@ export const config = defineObsidianPluginVitestConfig({
           environmentOptions: {
             ...context.desktop.environmentOptions,
             obsidianTransport: {
-              ...context.desktop.environmentOptions?.['obsidianTransport'] as Record<string, unknown> | undefined,
+              ...(context.desktop.environmentOptions?.['obsidianTransport'] as Record<string, unknown> | undefined),
               obsidianVersion: CAPTURE_OBSIDIAN_VERSION,
               type: 'obsidian-cdp'
             }
@@ -216,7 +216,7 @@ export const config = defineObsidianPluginVitestConfig({
     context.desktop.environmentOptions = {
       ...context.desktop.environmentOptions,
       obsidianTransport: {
-        ...context.desktop.environmentOptions?.['obsidianTransport'] as Record<string, unknown> | undefined,
+        ...(context.desktop.environmentOptions?.['obsidianTransport'] as Record<string, unknown> | undefined),
         commandTimeoutInMilliseconds: CDP_COMMAND_TIMEOUT_IN_MILLISECONDS,
         type: 'obsidian-cdp'
       }

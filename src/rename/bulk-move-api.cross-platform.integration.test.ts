@@ -177,7 +177,7 @@ async function runBulkMove(input: BulkMoveInput): Promise<ResolvedLinks> {
       function resolveLinks(): ResolvedLinks {
         return Object.fromEntries(notePaths.map((path) => {
           const cache = app.metadataCache.getCache(path);
-          const references = [...cache?.links ?? [], ...cache?.embeds ?? []];
+          const references = [...(cache?.links ?? []), ...(cache?.embeds ?? [])];
           return [path, references.map((reference) => app.metadataCache.getFirstLinkpathDest(reference.link.split('#', 1)[0] ?? '', path)?.path ?? null)];
         }));
       }

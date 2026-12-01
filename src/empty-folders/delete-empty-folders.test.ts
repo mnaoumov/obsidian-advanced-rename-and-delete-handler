@@ -37,7 +37,7 @@ vi.mock('@mnaoumov/obsidian-lib/loop', () => ({
  * below `undefined` and each behavior assertion would pass against nothing.
  */
 vi.mock('@mnaoumov/obsidian-lib/vault', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@mnaoumov/obsidian-lib/vault')>(),
+  ...(await importOriginal<typeof import('@mnaoumov/obsidian-lib/vault')>()),
   cleanupEmptyFolders: vi.fn()
 }));
 
