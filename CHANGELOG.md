@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## 3.6.0
+
+This release has 2 new features and 7 documentation changes. 6 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### New
+
+- **rename:** rewrite plain paths in frontmatter after a rename
+- **rename:** rewrite references inside Bases after a rename
+
+### Documentation
+
+- **readme:** add the missing comma to the Debugging section
+- write bare command names as code
+- write command names as one code span
+- say the Open demo vault command is desktop-only
+- **html-links:** record why poster and object data are not rewritten
+- **readme:** refresh the See also table with five similar plugins
+- **readme:** use the plugin badge line
+
 ## 3.5.2
 
 This release has 1 fix and 2 documentation changes. 5 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
