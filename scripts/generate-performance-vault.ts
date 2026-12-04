@@ -120,6 +120,32 @@ export const BASE_RENAME_EMBEDDERS_FOLDER = `${BASE_RENAME_ROOT_FOLDER}/embedder
 export const BASE_RENAME_EMBEDDER_COUNT = 903;
 
 /**
+ * Root of the `case-only-folder-rename` suite's fixture: a note and the folder of attachments it embeds.
+ */
+export const CASE_RENAME_ROOT_FOLDER = 'case-rename';
+
+/**
+ * The attachment folder the `case-only-folder-rename` suite renames to {@link CASE_RENAME_NEW_FOLDER}, changing only
+ * its letter case, as the vault rename that took about a minute a file did.
+ */
+export const CASE_RENAME_OLD_FOLDER = `${CASE_RENAME_ROOT_FOLDER}/!!files/2023-02-06 Decision`;
+
+/**
+ * {@link CASE_RENAME_OLD_FOLDER} in its new letter case.
+ */
+export const CASE_RENAME_NEW_FOLDER = `${CASE_RENAME_ROOT_FOLDER}/!!files/2023-02-06 DECISION`;
+
+/**
+ * The note that embeds every attachment of {@link CASE_RENAME_OLD_FOLDER} by a relative markdown link.
+ */
+export const CASE_RENAME_NOTE = `${CASE_RENAME_ROOT_FOLDER}/2023-02-06 DECISION.md`;
+
+/**
+ * How many attachments the renamed folder holds: the 33 of the vault rename.
+ */
+export const CASE_RENAME_ATTACHMENT_COUNT = 33;
+
+/**
  * How many unrelated notes, {@link RENAME_WALK_BACKGROUND_LINKS_PER_NOTE} links each, surround the renamed folder, so a whole-vault walk costs something
  * and the vault is not trivially small.
  */
@@ -202,6 +228,15 @@ export function generatePerformanceVault(): PopulateFilesParams {
   // Nothing embeds this one, so a walk that visits every child deletes it.
   files[`${DELETE_WALK_DELETED_FOLDER}/unused.png`] = 'not really a png';
   files[DELETE_WALK_HOLDER] = `${holderEmbeds.join('\n')}\n`;
+
+  const caseRenameEmbeds: string[] = [];
+  const caseRenameFolderName = basename(CASE_RENAME_OLD_FOLDER);
+  for (let attachmentIndex = 0; attachmentIndex < CASE_RENAME_ATTACHMENT_COUNT; attachmentIndex++) {
+    const attachmentName = `page-${String(attachmentIndex)}.png`;
+    files[`${CASE_RENAME_OLD_FOLDER}/${attachmentName}`] = 'not really a png';
+    caseRenameEmbeds.push(`![](<!!files/${caseRenameFolderName}/${attachmentName}>)`);
+  }
+  files[CASE_RENAME_NOTE] = `${caseRenameEmbeds.join('\n')}\n`;
 
   return files;
 }
