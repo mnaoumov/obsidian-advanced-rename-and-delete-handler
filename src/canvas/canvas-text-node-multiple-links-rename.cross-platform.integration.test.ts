@@ -186,7 +186,7 @@ describe('Renaming a canvas whose text nodes embed several attachments', () => {
            *
            * @param index - Obsidian's canvas index.
            * @param path - The canvas the wait expected the index to hold.
-           * @returns One line per fact: the entry, the queue, the animation frame, the vault, the disk and the metadata cache.
+           * @returns One line per fact: the entry, the queue, the scheduled run, the vault, the disk and the metadata cache.
            */
           async function describeCanvasIndex(index: NonNullable<typeof canvasIndex>, path: string): Promise<string> {
             const entry = index.index[path];
@@ -196,7 +196,7 @@ describe('Renaming a canvas whose text nodes embed several attachments', () => {
             return [
               `canvas index: ${entry ? `holds ${path} with ${String(entry.embeds.length)} embed(s)` : `does not hold ${path}`}, ${String(Object.keys(index.index).length)} entries in all`,
               `canvas index queue: ${queuedPaths.length > 0 ? queuedPaths.join(', ') : 'empty'}`,
-              `canvas index frame: ${String(index.frame)}`,
+              `canvas index run: ${index.cancelRun ? 'scheduled' : 'none'}`,
               `vault: ${file ? `${path} indexed at ${String(file.stat.size)} bytes` : `${path} not in the vault`}`,
               `disk: ${diskStat ? `${String(diskStat.size)} bytes` : 'no file'}`,
               `metadata cache clean: ${String(app.metadataCache.isCacheClean())}`
