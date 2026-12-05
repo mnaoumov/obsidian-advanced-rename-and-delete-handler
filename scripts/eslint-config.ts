@@ -2,14 +2,8 @@ import { defineEslintConfigs } from '@mnaoumov/obsidian-dev-toolkit/linters/esli
 import { defineConfig } from 'eslint/config';
 
 export const configs = defineEslintConfigs({
-  customConfigs(context) {
+  customConfigs() {
     return defineConfig([
-      {
-        files: context.allFiles(),
-        rules: {
-          'typescript-dev-toolkit/no-undefined-return-type': 'error'
-        }
-      },
       {
         files: ['src/**/*.integration.test.ts', 'src/**/*.integration-helper.ts'],
         rules: {
