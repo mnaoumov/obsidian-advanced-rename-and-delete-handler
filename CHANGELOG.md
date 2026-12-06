@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 3.6.1
+
+This release has 1 fix. 2 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### Fixed
+
+- **rename:** rewrite links of a case-only rename directly, with no temporary name
+
 ## 3.6.0
 
 This release has 2 new features and 7 documentation changes. 6 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
