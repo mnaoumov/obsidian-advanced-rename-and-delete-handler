@@ -104,6 +104,7 @@ describe('Renaming notes linked from inside a multi-link frontmatter value', () 
           flushQueue,
           parseFrontmatter,
           parseFrontmatterLinks,
+          useVaultConfig,
           waitUntil
         },
         pluginId,
@@ -221,8 +222,18 @@ describe('Renaming notes linked from inside a multi-link frontmatter value', () 
           return frontmatter[KEY];
         }
 
-        const originalAlwaysUpdateLinks = app.vault.getConfig('alwaysUpdateLinks');
-        const originalNewLinkFormat = app.vault.getConfig('newLinkFormat');
+        /*
+         * The expected values are shortest-form links, so the format is stated here rather than inherited from
+         * the suites before this one, three of which switch it to `absolute`. The override saves at once and
+         * holds config reloads off, so a reload of `app.json` cannot bring back whatever an earlier suite left on
+         * disk.
+         */
+        const vaultConfigOverride = await useVaultConfig({
+          values: {
+            alwaysUpdateLinks: true,
+            newLinkFormat: 'shortest'
+          }
+        });
         const changedEventRef = app.metadataCache.on('changed', (file) => {
           if (file.path === SOURCE_NOTE) {
             contributeMultiValueLinks();
@@ -230,14 +241,6 @@ describe('Renaming notes linked from inside a multi-link frontmatter value', () 
         });
 
         try {
-          app.vault.setConfig('alwaysUpdateLinks', true);
-          /*
-           * The expected values are shortest-form links, so the format is stated here rather than inherited from
-           * the suites before this one, three of which switch it to `absolute`. Saved at once: until the save
-           * lands, a reload of `app.json` can bring back whatever an earlier suite left on disk.
-           */
-          app.vault.setConfig('newLinkFormat', 'shortest');
-          await app.vault.saveConfig();
           await applySettings({ shouldHandleRenames: true });
 
           await app.vault.createFolder(FOLDER);
@@ -296,9 +299,7 @@ describe('Renaming notes linked from inside a multi-link frontmatter value', () 
           };
         } finally {
           app.metadataCache.offref(changedEventRef);
-          app.vault.setConfig('alwaysUpdateLinks', originalAlwaysUpdateLinks);
-          app.vault.setConfig('newLinkFormat', originalNewLinkFormat);
-          await app.vault.saveConfig();
+          await vaultConfigOverride.restore();
           // Through the adapter, so the teardown does not travel back through the delete path this plugin patches.
           if (await app.vault.adapter.exists(FOLDER)) {
             await app.vault.adapter.rmdir(FOLDER, true);

@@ -157,6 +157,7 @@ describe('A folder swap owned by another plugin', () => {
         lib: {
           flushQueue,
           ResourceLockComponent,
+          useVaultConfig,
           waitUntil
         },
         pluginId,
@@ -274,12 +275,14 @@ describe('A folder swap owned by another plugin', () => {
         }
 
         const foreignResourceLockComponent = new ResourceLockComponent(app, foreignPluginId);
-        const originalAlwaysUpdateLinks = app.vault.getConfig('alwaysUpdateLinks');
+        /*
+         * Obsidian otherwise asks for confirmation through a modal, which would stall a headless run.
+         * Held against a late config reload until the `finally` restores it; a failed set restores itself.
+         */
+        const vaultConfigOverride = await useVaultConfig({ values: { alwaysUpdateLinks: true } });
 
-        // Everything that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
+        // Everything else that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
         try {
-          // Obsidian otherwise asks for confirmation through a modal, which would stall a headless run.
-          app.vault.setConfig('alwaysUpdateLinks', true);
           foreignResourceLockComponent.load();
 
           /*
@@ -294,7 +297,7 @@ describe('A folder swap owned by another plugin', () => {
           return { control, reporter };
         } finally {
           foreignResourceLockComponent.unload();
-          app.vault.setConfig('alwaysUpdateLinks', originalAlwaysUpdateLinks);
+          await vaultConfigOverride.restore();
           // Back to the defaults declared in `src/settings/plugin-settings.ts`, so the next suite starts where this one found things.
           await applySettings({
             shouldHandleRenames: true,

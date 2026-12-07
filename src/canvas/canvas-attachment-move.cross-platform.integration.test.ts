@@ -113,6 +113,7 @@ describe('Moving a canvas', () => {
         app,
         lib: {
           flushQueue,
+          useVaultConfig,
           waitUntil
         },
         pluginId,
@@ -194,15 +195,14 @@ describe('Moving a canvas', () => {
           }
         }
 
-        const originalAttachmentFolderPath = app.vault.getConfig('attachmentFolderPath');
+        /*
+         * A folder SHARED by every note beside it, so the attachment is reachable only through the canvas's own references.
+         * Held against a late config reload, so a reload of `app.json` mid-case cannot put back a folder the handler would then look for in vain.
+         */
+        const vaultConfigOverride = await useVaultConfig({ values: { attachmentFolderPath: './assets' } });
 
-        // Everything that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
+        // Everything else that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
         try {
-          // A folder SHARED by every note beside it, so the attachment is reachable only through the canvas's own references.
-          app.vault.setConfig('attachmentFolderPath', './assets');
-          // Saved at once, so a reload of `app.json` mid-case cannot put back a folder the handler would then look for in vain.
-          await app.vault.saveConfig();
-
           await applySettings({
             shouldHandleRenames: true,
             shouldRenameAttachmentFolder: true
@@ -267,9 +267,8 @@ describe('Moving a canvas', () => {
             movedCanvasContent: await app.vault.read(movedCanvas)
           };
         } finally {
-          app.vault.setConfig('attachmentFolderPath', originalAttachmentFolderPath);
-          // Saved at once, so a reload of `app.json` before the debounced save cannot hand the next suite this case's folder.
-          await app.vault.saveConfig();
+          // Saved at once, so a reload of `app.json` cannot hand the next suite this case's folder.
+          await vaultConfigOverride.restore();
           // Back to the defaults declared in `src/settings/plugin-settings.ts`, so the next suite starts where this one found things.
           await applySettings({
             shouldHandleRenames: true,

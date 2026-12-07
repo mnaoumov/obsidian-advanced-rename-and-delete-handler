@@ -114,6 +114,7 @@ describe('With "Update links" off, Obsidian\'s own link update', () => {
         app,
         lib: {
           flushQueue,
+          useVaultConfig,
           waitUntil
         },
         pluginId,
@@ -194,17 +195,19 @@ describe('With "Update links" off, Obsidian\'s own link update', () => {
           }
         }
 
-        const originalAttachmentFolderPath = app.vault.getConfig('attachmentFolderPath');
-        const originalAlwaysUpdateLinks = app.vault.getConfig('alwaysUpdateLinks');
+        /*
+         * `alwaysUpdateLinks`: Obsidian only rewrites links without prompting when this is on; the prompt would block the headless run.
+         * Held against a late config reload, so a reload of `app.json` mid-case cannot put back a folder the handler would then look for in vain.
+         */
+        const vaultConfigOverride = await useVaultConfig({
+          values: {
+            alwaysUpdateLinks: true,
+            attachmentFolderPath: './attachments'
+          }
+        });
 
-        // Everything that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
+        // Everything else that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
         try {
-          app.vault.setConfig('attachmentFolderPath', './attachments');
-          // Obsidian only rewrites links without prompting when this is on; the prompt would block the headless run.
-          app.vault.setConfig('alwaysUpdateLinks', true);
-          // Saved at once, so a reload of `app.json` mid-case cannot put back a folder the handler would then look for in vain.
-          await app.vault.saveConfig();
-
           // The issue's combination: the handler still runs — it renames attachment files — but delegates every link rewrite to Obsidian.
           await applySettings({
             shouldHandleRenames: false,
@@ -264,10 +267,8 @@ describe('With "Update links" off, Obsidian\'s own link update', () => {
             referencingNoteContent: await app.vault.read(note)
           };
         } finally {
-          app.vault.setConfig('attachmentFolderPath', originalAttachmentFolderPath);
-          app.vault.setConfig('alwaysUpdateLinks', originalAlwaysUpdateLinks);
-          // Saved at once, so a reload of `app.json` before the debounced save cannot hand the next suite this case's folder.
-          await app.vault.saveConfig();
+          // Saved at once, so a reload of `app.json` cannot hand the next suite this case's folder.
+          await vaultConfigOverride.restore();
           // Back to the defaults declared in `src/settings/plugin-settings.ts`, so the next suite starts where this one found things.
           await applySettings({
             shouldHandleRenames: true,
@@ -306,6 +307,7 @@ describe('With "Update links" off, Obsidian\'s own link update', () => {
         app,
         lib: {
           flushQueue,
+          useVaultConfig,
           waitUntil
         },
         pluginId,
@@ -385,16 +387,16 @@ describe('With "Update links" off, Obsidian\'s own link update', () => {
           }
         }
 
-        const originalAttachmentFolderPath = app.vault.getConfig('attachmentFolderPath');
-        const originalAlwaysUpdateLinks = app.vault.getConfig('alwaysUpdateLinks');
+        // Held against a late config reload, so a reload of `app.json` mid-case cannot put back a folder the handler would then look for in vain.
+        const vaultConfigOverride = await useVaultConfig({
+          values: {
+            alwaysUpdateLinks: true,
+            attachmentFolderPath: './attachments'
+          }
+        });
 
-        // Everything that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
+        // Everything else that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
         try {
-          app.vault.setConfig('attachmentFolderPath', './attachments');
-          app.vault.setConfig('alwaysUpdateLinks', true);
-          // Saved at once, so a reload of `app.json` mid-case cannot put back a folder the handler would then look for in vain.
-          await app.vault.saveConfig();
-
           await applySettings({
             shouldHandleRenames: false,
             shouldRenameAttachmentFolder: true
@@ -424,10 +426,8 @@ describe('With "Update links" off, Obsidian\'s own link update', () => {
 
           return { referencingNoteContent: await app.vault.read(referencingNote) };
         } finally {
-          app.vault.setConfig('attachmentFolderPath', originalAttachmentFolderPath);
-          app.vault.setConfig('alwaysUpdateLinks', originalAlwaysUpdateLinks);
-          // Saved at once, so a reload of `app.json` before the debounced save cannot hand the next suite this case's folder.
-          await app.vault.saveConfig();
+          // Saved at once, so a reload of `app.json` cannot hand the next suite this case's folder.
+          await vaultConfigOverride.restore();
           // Back to the defaults declared in `src/settings/plugin-settings.ts`, so the next suite starts where this one found things.
           await applySettings({
             shouldHandleRenames: true,

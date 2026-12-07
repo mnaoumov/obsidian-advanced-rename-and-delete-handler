@@ -112,6 +112,7 @@ async function renameWithNoticeSetting(shouldShowLinkUpdateNotice: boolean): Pro
       lib: {
         configureCommunityPlugin,
         flushQueue,
+        useVaultConfig,
         waitUntil
       },
       pluginId,
@@ -186,13 +187,10 @@ async function renameWithNoticeSetting(shouldShowLinkUpdateNotice: boolean): Pro
         ? JSON.parse(await app.vault.adapter.read(dataPath)) as Record<string, unknown>
         : {};
       const originalShouldShowLinkUpdateNotice = originalData['shouldShowLinkUpdateNotice'] ?? true;
-      const originalAlwaysUpdateLinks = app.vault.getConfig('alwaysUpdateLinks');
+      // Obsidian otherwise asks for confirmation through a modal, which would stall a headless run.
+      const vaultConfigOverride = await useVaultConfig({ values: { alwaysUpdateLinks: true } });
 
       try {
-        // Obsidian otherwise asks for confirmation through a modal, which would stall a headless run.
-        app.vault.setConfig('alwaysUpdateLinks', true);
-        await app.vault.saveConfig();
-
         await applySettings({ shouldHandleRenames: true });
         await configureCommunityPlugin({
           app,
@@ -236,8 +234,7 @@ async function renameWithNoticeSetting(shouldShowLinkUpdateNotice: boolean): Pro
           pluginId,
           settings: { shouldShowLinkUpdateNotice: originalShouldShowLinkUpdateNotice }
         });
-        app.vault.setConfig('alwaysUpdateLinks', originalAlwaysUpdateLinks);
-        await app.vault.saveConfig();
+        await vaultConfigOverride.restore();
         // Through the adapter, so the teardown does not travel back through the delete path this plugin patches.
         if (await app.vault.adapter.exists(FOLDER)) {
           await app.vault.adapter.rmdir(FOLDER, true);

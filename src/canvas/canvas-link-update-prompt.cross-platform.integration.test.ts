@@ -127,6 +127,7 @@ describe('Moving a canvas with alwaysUpdateLinks off', () => {
         app,
         lib: {
           flushQueue,
+          useVaultConfig,
           waitUntil
         },
         pluginId,
@@ -252,21 +253,22 @@ describe('Moving a canvas with alwaysUpdateLinks off', () => {
           return linkpath === undefined ? null : app.metadataCache.getFirstLinkpathDest(linkpath, DST_CANVAS)?.path ?? null;
         }
 
-        const originalAttachmentFolderPath = app.vault.getConfig('attachmentFolderPath');
-        const originalAlwaysUpdateLinks = app.vault.getConfig('alwaysUpdateLinks');
+        /*
+         * Through the harness's override, which saves at once and holds config reloads off until the `finally`
+         * restores it. Otherwise any write to `app.json` that does not come through Obsidian's adapter makes it
+         * reload the file and take back the `true` the harness wrote there, and the move then never asks whether
+         * to update anything.
+         */
+        const vaultConfigOverride = await useVaultConfig({
+          values: {
+            // Obsidian's own default, which the harness overrides for every run: the case under test.
+            alwaysUpdateLinks: false,
+            attachmentFolderPath: './assets'
+          }
+        });
 
-        // Everything that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
+        // Everything else that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
         try {
-          app.vault.setConfig('attachmentFolderPath', './assets');
-          // Obsidian's own default, which the harness overrides for every run: the case under test.
-          app.vault.setConfig('alwaysUpdateLinks', false);
-          /*
-           * Saved now rather than on `setConfig`'s debounced schedule. Until the save lands, any write to
-           * `app.json` that does not come through Obsidian's adapter makes it reload the file and take back the
-           * `true` the harness wrote there, and the move then never asks whether to update anything.
-           */
-          await app.vault.saveConfig();
-
           await applySettings({
             shouldHandleRenames: true,
             shouldRenameAttachmentFolder: true
@@ -410,14 +412,11 @@ describe('Moving a canvas with alwaysUpdateLinks off', () => {
             },
             timeoutInMilliseconds: CLOSE_TIMEOUT_IN_MILLISECONDS
           });
-          app.vault.setConfig('attachmentFolderPath', originalAttachmentFolderPath);
-          app.vault.setConfig('alwaysUpdateLinks', originalAlwaysUpdateLinks);
           /*
-           * Saved at once, for the reason the start of the `try` saves: `app.json` holds this case's `false`, and a
-           * reload before the debounced save would hand it to the next suite, whose rename then waits on the
-           * Update links prompt.
+           * Saved at once by the restore: `app.json` holds this case's `false`, and a reload before a debounced
+           * save would hand it to the next suite, whose rename then waits on the Update links prompt.
            */
-          await app.vault.saveConfig();
+          await vaultConfigOverride.restore();
           await applySettings({
             shouldHandleRenames: true,
             shouldRenameAttachmentFolder: true

@@ -158,6 +158,7 @@ describe('Deleting a folder whose attachment belongs to an attachment unit folde
           ComponentEx,
           flushQueue,
           publishPluginApi,
+          useVaultConfig,
           waitUntil
         },
         pluginId,
@@ -263,16 +264,18 @@ describe('Deleting a folder whose attachment belongs to an attachment unit folde
           });
         }
 
-        const originalAlwaysUpdateLinks = app.vault.getConfig('alwaysUpdateLinks');
-        const originalAttachmentFolderPath = app.vault.getConfig('attachmentFolderPath');
+        /*
+         * `attachmentFolderPath`: a subfolder of each note's OWN folder, so the deleted note and the survivor resolve differently.
+         * Held against a late config reload, so a reload of `app.json` mid-case cannot put back a folder the handler would then look for in vain.
+         */
+        const vaultConfigOverride = await useVaultConfig({
+          values: {
+            alwaysUpdateLinks: true,
+            attachmentFolderPath: './assets'
+          }
+        });
 
         try {
-          app.vault.setConfig('alwaysUpdateLinks', true);
-          // A subfolder of each note's OWN folder, so the deleted note and the survivor resolve differently.
-          app.vault.setConfig('attachmentFolderPath', './assets');
-          // Saved at once, so a reload of `app.json` mid-case cannot put back a folder the handler would then look for in vain.
-          await app.vault.saveConfig();
-
           /*
            * Stands in for an installed `Custom Attachment Location`: the designation is a member of its
            * published API, and no API is what a plain vault answers.
@@ -322,10 +325,8 @@ describe('Deleting a folder whose attachment belongs to an attachment unit folde
           };
         } finally {
           attachmentLocationStubOwner.unload();
-          app.vault.setConfig('alwaysUpdateLinks', originalAlwaysUpdateLinks);
-          app.vault.setConfig('attachmentFolderPath', originalAttachmentFolderPath);
-          // Saved at once, so a reload of `app.json` before the debounced save cannot hand the next suite this case's folder.
-          await app.vault.saveConfig();
+          // Saved at once, so a reload of `app.json` cannot hand the next suite this case's folder.
+          await vaultConfigOverride.restore();
           /*
            * Through the adapter: a fixture teardown must not travel back through the very delete path this
            * plugin patches, which would make the cleanup part of what is under test.
@@ -367,6 +368,7 @@ describe('Deleting a folder whose attachment belongs to an attachment unit folde
           ComponentEx,
           flushQueue,
           publishPluginApi,
+          useVaultConfig,
           waitUntil
         },
         pluginId,
@@ -472,15 +474,15 @@ describe('Deleting a folder whose attachment belongs to an attachment unit folde
           });
         }
 
-        const originalAlwaysUpdateLinks = app.vault.getConfig('alwaysUpdateLinks');
-        const originalAttachmentFolderPath = app.vault.getConfig('attachmentFolderPath');
+        // Held against a late config reload, so a reload of `app.json` mid-case cannot put back a folder the handler would then look for in vain.
+        const vaultConfigOverride = await useVaultConfig({
+          values: {
+            alwaysUpdateLinks: true,
+            attachmentFolderPath: './assets'
+          }
+        });
 
         try {
-          app.vault.setConfig('alwaysUpdateLinks', true);
-          app.vault.setConfig('attachmentFolderPath', './assets');
-          // Saved at once, so a reload of `app.json` mid-case cannot put back a folder the handler would then look for in vain.
-          await app.vault.saveConfig();
-
           publishAttachmentLocationStub();
 
           await applySettings({
@@ -517,10 +519,8 @@ describe('Deleting a folder whose attachment belongs to an attachment unit folde
           };
         } finally {
           attachmentLocationStubOwner.unload();
-          app.vault.setConfig('alwaysUpdateLinks', originalAlwaysUpdateLinks);
-          app.vault.setConfig('attachmentFolderPath', originalAttachmentFolderPath);
-          // Saved at once, so a reload of `app.json` before the debounced save cannot hand the next suite this case's folder.
-          await app.vault.saveConfig();
+          // Saved at once, so a reload of `app.json` cannot hand the next suite this case's folder.
+          await vaultConfigOverride.restore();
           if (await app.vault.adapter.exists(ROOT)) {
             await app.vault.adapter.rmdir(ROOT, true);
           }

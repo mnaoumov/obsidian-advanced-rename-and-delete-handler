@@ -111,6 +111,7 @@ describe('A rename inside a foreign plugin\'s locked transaction', () => {
         lib: {
           flushQueue,
           ResourceLockComponent,
+          useVaultConfig,
           waitUntil
         },
         pluginId,
@@ -191,7 +192,8 @@ describe('A rename inside a foreign plugin\'s locked transaction', () => {
           }
         }
 
-        const originalAttachmentFolderPath = app.vault.getConfig('attachmentFolderPath');
+        // Held against a late config reload, so a reload of `app.json` mid-case cannot put back a folder the handler would then look for in vain.
+        const vaultConfigOverride = await useVaultConfig({ values: { attachmentFolderPath: './attachments' } });
 
         /*
          * A foreign plugin mirroring `Advanced Note Composer`'s folder merge, holding a subtree lock over both
@@ -201,12 +203,8 @@ describe('A rename inside a foreign plugin\'s locked transaction', () => {
          */
         const foreignResourceLockComponent = new ResourceLockComponent(app, foreignPluginId);
 
-        // Everything that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
+        // Everything else that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
         try {
-          app.vault.setConfig('attachmentFolderPath', './attachments');
-          // Saved at once, so a reload of `app.json` mid-case cannot put back a folder the handler would then look for in vain.
-          await app.vault.saveConfig();
-
           // The `Custom Attachment Location` configuration from the issue: move attachments with the note, do not update links.
           await applySettings({
             shouldHandleRenames: false,
@@ -245,9 +243,8 @@ describe('A rename inside a foreign plugin\'s locked transaction', () => {
           };
         } finally {
           foreignResourceLockComponent.unload();
-          app.vault.setConfig('attachmentFolderPath', originalAttachmentFolderPath);
-          // Saved at once, so a reload of `app.json` before the debounced save cannot hand the next suite this case's folder.
-          await app.vault.saveConfig();
+          // Saved at once, so a reload of `app.json` cannot hand the next suite this case's folder.
+          await vaultConfigOverride.restore();
           // Back to the defaults declared in `src/settings/plugin-settings.ts`, so the next suite starts where this one found things.
           await applySettings({
             shouldHandleRenames: true,

@@ -57,20 +57,18 @@ afterAll(async () => {
 describe('a note renamed while the handlers of its link targets are pending', () => {
   it('has every link rewritten when the handlers start after it moved', async () => {
     const result = await evalInObsidian({
-      async callback({ app, lib: { addToQueue, flushQueue, waitUntil } }): Promise<HolderResult> {
+      async callback({ app, lib: { addToQueue, flushQueue, useVaultConfig, waitUntil } }): Promise<HolderResult> {
         // Under the transport's ~30s per-closure cap, not at it.
         const WAIT_TIMEOUT_IN_MILLISECONDS = 8000;
         const root = `renamed-holder-queued-${Date.now().toString()}`;
         const targetNames = ['Alpha', 'Bravo', 'Charlie', 'Delta'];
         const renamedTargetNames = ['Alpha', 'Bravo', 'Charlie'];
-        const originalLinkFormat = app.vault.getConfig('newLinkFormat');
+        const vaultConfigOverride = await useVaultConfig({ values: { newLinkFormat: 'relative' } });
         let release: (() => void) | undefined;
         const gate = new Promise<void>((resolve) => {
           release = resolve;
         });
         try {
-          app.vault.setConfig('newLinkFormat', 'relative');
-          await app.vault.saveConfig();
           await app.vault.createFolder(root);
           for (const name of targetNames) {
             await app.vault.create(`${root}/old ${name}.md`, `# ${name}\n`);
@@ -113,8 +111,7 @@ describe('a note renamed while the handlers of its link targets are pending', ()
         } finally {
           release?.();
           await flushQueue();
-          app.vault.setConfig('newLinkFormat', originalLinkFormat);
-          await app.vault.saveConfig();
+          await vaultConfigOverride.restore();
           const folder = app.vault.getFolderByPath(root);
           if (folder) {
             await app.fileManager.trashFile(folder);
@@ -130,13 +127,13 @@ describe('a note renamed while the handlers of its link targets are pending', ()
 
   it('has the link rewritten when it moves while a target\'s handler is halfway', async () => {
     const result = await evalInObsidian({
-      async callback({ app, lib: { castTo, ComponentEx, flushQueue, publishPluginApi, waitUntil } }): Promise<HolderResult> {
+      async callback({ app, lib: { castTo, ComponentEx, flushQueue, publishPluginApi, useVaultConfig, waitUntil } }): Promise<HolderResult> {
         // Under the transport's ~30s per-closure cap, not at it.
         const WAIT_TIMEOUT_IN_MILLISECONDS = 6000;
         const root = `renamed-holder-in-flight-${Date.now().toString()}`;
         const oldTargetPath = `${root}/old Alpha.md`;
         const newTargetPath = `${root}/new Alpha.md`;
-        const originalLinkFormat = app.vault.getConfig('newLinkFormat');
+        const vaultConfigOverride = await useVaultConfig({ values: { newLinkFormat: 'relative' } });
         const stubOwner = new ComponentEx();
         let release: (() => void) | undefined;
         let isHandlerHalfway = false;
@@ -144,8 +141,6 @@ describe('a note renamed while the handlers of its link targets are pending', ()
           release = resolve;
         });
         try {
-          app.vault.setConfig('newLinkFormat', 'relative');
-          await app.vault.saveConfig();
           await app.vault.createFolder(root);
           const target = await app.vault.create(oldTargetPath, '# Alpha\n');
           const holder = await app.vault.create(`${root}/old Holder.md`, '[Alpha](<./old Alpha.md>)\n');
@@ -206,8 +201,7 @@ describe('a note renamed while the handlers of its link targets are pending', ()
           release?.();
           await flushQueue();
           stubOwner.unload();
-          app.vault.setConfig('newLinkFormat', originalLinkFormat);
-          await app.vault.saveConfig();
+          await vaultConfigOverride.restore();
           const folder = app.vault.getFolderByPath(root);
           if (folder) {
             await app.fileManager.trashFile(folder);

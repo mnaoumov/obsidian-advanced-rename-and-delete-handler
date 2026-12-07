@@ -1,4 +1,5 @@
 import type { EventRef } from 'obsidian';
+import type { VaultConfigOverride } from 'obsidian-integration-testing';
 
 import {
   ContextId,
@@ -167,6 +168,8 @@ interface NoteMoveContext {
   isEditApplied?: boolean;
   // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- The running integration probe updates this state across callbacks.
   renameError?: string;
+  // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- Written by the closure that stages the vault configs, read by the one that restores them.
+  vaultConfigOverride?: VaultConfigOverride;
 }
 
 interface ObsidianLibStateLike {
@@ -194,16 +197,6 @@ interface PublishedPluginApiRecordLike {
   readonly isRevoked: boolean;
 }
 
-/**
- * The three vault configs this scenario overwrites, carried back to Node so the restore is a Node-side
- * `finally` that runs however the scenario ends.
- */
-interface VaultConfigSnapshot {
-  readonly alwaysUpdateLinks: unknown;
-  readonly attachmentFolderPath: unknown;
-  readonly newLinkFormat: unknown;
-}
-
 /*
  * This plugin's settings outlive each test file — one run drives every suite against one Obsidian instance —
  * so what this suite stages must not become the starting point of whichever file the sequencer runs next.
@@ -223,7 +216,7 @@ afterAll(async () => {
 describe('A note edited by another plugin while it is being moved', () => {
   it('still has every one of its embeds resolving', async () => {
     const contextId = new ContextId<NoteMoveContext>();
-    const originalConfigs = await stageVaultConfigs();
+    await stageVaultConfigs();
 
     try {
       await applySettings();
@@ -249,7 +242,7 @@ describe('A note edited by another plugin while it is being moved', () => {
       expect(result.staleLinks).toStrictEqual([]);
     } finally {
       await drainQueue();
-      await restore(originalConfigs);
+      await restore();
       await contextId.dispose();
     }
 
@@ -534,29 +527,21 @@ describe('A note edited by another plugin while it is being moved', () => {
      *
      * Runs from a Node-side `finally`, so it happens however the scenario ends — a timed-out poll included.
      * The listener is taken off through the same `context` that registered it, which is why this closure
-     * carries the `contextId` too.
-     *
-     * @param configs - What {@link stageVaultConfigs} read before overwriting them.
+     * carries the `contextId` too, and so is the vault config override {@link stageVaultConfigs} installed.
      */
-    async function restore(configs: VaultConfigSnapshot): Promise<void> {
+    async function restore(): Promise<void> {
       await evalInObsidian({
         async callback({
-          alwaysUpdateLinks,
           app,
-          attachmentFolderPath,
           context,
-          folderPaths,
-          newLinkFormat
+          folderPaths
         }): Promise<void> {
           if (context.eventRef) {
             app.vault.offref(context.eventRef);
           }
 
-          app.vault.setConfig('attachmentFolderPath', attachmentFolderPath);
-          app.vault.setConfig('alwaysUpdateLinks', alwaysUpdateLinks);
-          app.vault.setConfig('newLinkFormat', newLinkFormat);
-          // Saved at once, so a reload of `app.json` before the debounced save cannot hand the next suite `absolute`.
-          await app.vault.saveConfig();
+          // Saved at once, so a reload of `app.json` cannot hand the next suite `absolute`.
+          await context.vaultConfigOverride?.restore();
           /*
            * Through the adapter, as the conflicting-plugin suite does: a fixture teardown must not travel
            * back through the very delete path this plugin patches, which would make the cleanup part of
@@ -570,38 +555,32 @@ describe('A note edited by another plugin while it is being moved', () => {
         },
         contextId,
         input: {
-          alwaysUpdateLinks: configs.alwaysUpdateLinks,
-          attachmentFolderPath: configs.attachmentFolderPath,
-          folderPaths: [SRC_FOLDER, DST_FOLDER],
-          newLinkFormat: configs.newLinkFormat
+          folderPaths: [SRC_FOLDER, DST_FOLDER]
         }
       });
     }
 
     /**
-     * Reads the three vault configs this scenario overwrites, and overwrites them.
+     * Overwrites the three vault configs this scenario needs, through the harness's `useVaultConfig`.
      *
-     * @returns What was there before, for {@link restore}.
+     * The override saves at once and holds config reloads off until {@link restore} puts the old values back,
+     * so a late reload cannot undo the staging. It is kept on the `contextId`, because the restore is another
+     * closure.
      */
-    async function stageVaultConfigs(): Promise<VaultConfigSnapshot> {
-      return await evalInObsidian({
-        async callback({ app }): Promise<VaultConfigSnapshot> {
-          const snapshot: VaultConfigSnapshot = {
-            alwaysUpdateLinks: app.vault.getConfig('alwaysUpdateLinks'),
-            attachmentFolderPath: app.vault.getConfig('attachmentFolderPath'),
-            newLinkFormat: app.vault.getConfig('newLinkFormat')
-          };
-
-          app.vault.setConfig('attachmentFolderPath', './assets');
-          // Obsidian otherwise asks for confirmation through a modal, which would stall a headless run.
-          app.vault.setConfig('alwaysUpdateLinks', true);
-          // See the file header: the default shortest-path format would leave every rewritten link textually identical.
-          app.vault.setConfig('newLinkFormat', 'absolute');
-          // Saved at once, like the restore: a config reload before the debounced save would put the old values back.
-          await app.vault.saveConfig();
-
-          return snapshot;
-        }
+    async function stageVaultConfigs(): Promise<void> {
+      await evalInObsidian({
+        async callback({ context, lib: { useVaultConfig } }): Promise<void> {
+          context.vaultConfigOverride = await useVaultConfig({
+            values: {
+              // Obsidian otherwise asks for confirmation through a modal, which would stall a headless run.
+              alwaysUpdateLinks: true,
+              attachmentFolderPath: './assets',
+              // See the file header: the default shortest-path format would leave every rewritten link textually identical.
+              newLinkFormat: 'absolute'
+            }
+          });
+        },
+        contextId
       });
     }
 

@@ -109,6 +109,7 @@ describe('Renaming a note whose backlink aliases its old base name', () => {
         app,
         lib: {
           flushQueue,
+          useVaultConfig,
           waitUntil
         },
         pluginId,
@@ -187,15 +188,14 @@ describe('Renaming a note whose backlink aliases its old base name', () => {
           }
         }
 
-        const originalAlwaysUpdateLinks = app.vault.getConfig('alwaysUpdateLinks');
+        /*
+         * Obsidian otherwise asks for confirmation through a modal, which would stall a headless run.
+         * Held against a late config reload until the `finally` restores it (see AGENTS.md); a failed set restores itself.
+         */
+        const vaultConfigOverride = await useVaultConfig({ values: { alwaysUpdateLinks: true } });
 
-        // Everything that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
+        // Everything else that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
         try {
-          // Obsidian otherwise asks for confirmation through a modal, which would stall a headless run.
-          app.vault.setConfig('alwaysUpdateLinks', true);
-          // Saved at once: a config reload copies `app.json` over an unsaved value (see AGENTS.md).
-          await app.vault.saveConfig();
-
           // Both are the plugin's own defaults, stated so the scenario cannot silently drift with them.
           await applySettings({
             shouldHandleRenames: true,
@@ -276,9 +276,8 @@ describe('Renaming a note whose backlink aliases its old base name', () => {
             staleCacheReport
           };
         } finally {
-          app.vault.setConfig('alwaysUpdateLinks', originalAlwaysUpdateLinks);
           // Saved at once, so a config reload cannot put this suite's value back for the next suite.
-          await app.vault.saveConfig();
+          await vaultConfigOverride.restore();
           /*
            * Through the adapter, as the conflicting-plugin suite does: a fixture teardown must not travel
            * back through the very delete path this plugin patches, which would make the cleanup part of
