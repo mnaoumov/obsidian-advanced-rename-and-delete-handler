@@ -53,7 +53,7 @@ afterAll(async () => {
 describe('a failed rename batch', () => {
   it('finishes held backlinks and moved-note repairs before rejecting with the original error', async () => {
     const result = await evalInObsidian({
-      async callback({ app, lib: { flushQueue, waitUntil } }): Promise<BatchResult> {
+      async callback({ app, lib: { flushQueue, useVaultConfig, waitUntil } }): Promise<BatchResult> {
         const api = (window as RegistryHost).__obsidianLib?.pluginApiRegistry?.value?.records?.['advanced-rename-and-delete-handler']?.find((record) => !record.isRevoked)?.api;
         if (!api) {
           throw new Error('No live rename-handler API.');
@@ -61,10 +61,8 @@ describe('a failed rename batch', () => {
         const root = 'failed-rename-batch';
         const originalError = new Error('deliberate callback failure');
         const WAIT_TIMEOUT_IN_MILLISECONDS = 10_000;
-        const originalLinkFormat = app.vault.getConfig('newLinkFormat');
+        const vaultConfigOverride = await useVaultConfig({ values: { newLinkFormat: 'relative' } });
         try {
-          app.vault.setConfig('newLinkFormat', 'relative');
-          await app.vault.saveConfig();
           await app.vault.createFolder(`${root}/Source`);
           await app.vault.createFolder(`${root}/Alpha`);
           await app.vault.createFolder(`${root}/Bravo`);
@@ -102,8 +100,7 @@ describe('a failed rename batch', () => {
           };
         } finally {
           await flushQueue();
-          app.vault.setConfig('newLinkFormat', originalLinkFormat);
-          await app.vault.saveConfig();
+          await vaultConfigOverride.restore();
           const folder = app.vault.getFolderByPath(root);
           if (folder) {
             await app.fileManager.trashFile(folder);

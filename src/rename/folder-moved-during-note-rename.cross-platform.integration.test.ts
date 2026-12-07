@@ -61,7 +61,7 @@ afterAll(async () => {
 
 it('moves the attachment folder of a folder note whose folder is renamed while its rename is handled', async () => {
   const result = await evalInObsidian({
-    async callback({ app, lib: { castTo, ComponentEx, flushQueue, publishPluginApi, waitUntil } }): Promise<Result> {
+    async callback({ app, lib: { castTo, ComponentEx, flushQueue, publishPluginApi, useVaultConfig, waitUntil } }): Promise<Result> {
       // Under the transport's ~30s per-closure cap, not at it.
       const WAIT_TIMEOUT_IN_MILLISECONDS = 8000;
       const root = `folder-moved-during-note-rename-${Date.now().toString()}`;
@@ -69,13 +69,10 @@ it('moves the attachment folder of a folder note whose folder is renamed while i
       const renamedNotePath = `${root}/d/e-Index.md`;
       const finalNotePath = `${root}/e/e-Index.md`;
       const expectedAttachmentPath = `${root}/e/_resources/e-Index/pic3.png`;
-      const originalLinkFormat = app.vault.getConfig('newLinkFormat');
+      const vaultConfigOverride = await useVaultConfig({ values: { newLinkFormat: 'relative' } });
       const stubOwner = new ComponentEx();
       let eventRef: EventRef | null = null;
       try {
-        app.vault.setConfig('newLinkFormat', 'relative');
-        await app.vault.saveConfig();
-
         stubOwner.load();
         publishPluginApi({
           api: {
@@ -138,8 +135,7 @@ it('moves the attachment folder of a folder note whose folder is renamed while i
         }
         await flushQueue();
         stubOwner.unload();
-        app.vault.setConfig('newLinkFormat', originalLinkFormat);
-        await app.vault.saveConfig();
+        await vaultConfigOverride.restore();
         const folder = app.vault.getFolderByPath(root);
         if (folder) {
           await app.fileManager.trashFile(folder);

@@ -123,6 +123,7 @@ async function runBatchMove(input: BatchMoveInput): Promise<BatchMoveResult> {
       app,
       lib: {
         flushQueue,
+        useVaultConfig,
         waitUntil
       },
       movedNoteNames,
@@ -210,20 +211,20 @@ async function runBatchMove(input: BatchMoveInput): Promise<BatchMoveResult> {
         return lines.join('\n');
       }
 
-      const originalAlwaysUpdateLinks = app.vault.getConfig('alwaysUpdateLinks');
-      const originalAttachmentFolderPath = app.vault.getConfig('attachmentFolderPath');
+      /*
+       * Held against a late config reload: one in the case's few hundred milliseconds would otherwise put back
+       * what `app.json` holds, and the handler would look for an attachment folder that does not exist and move
+       * nothing.
+       */
+      const vaultConfigOverride = await useVaultConfig({
+        values: {
+          alwaysUpdateLinks: true,
+          attachmentFolderPath: './_attachments'
+        }
+      });
       let renameEventRef: EventRef | null = null;
 
       try {
-        app.vault.setConfig('alwaysUpdateLinks', true);
-        app.vault.setConfig('attachmentFolderPath', './_attachments');
-        /*
-         * Saved at once: a config reload in the case's few hundred milliseconds would otherwise put back what
-         * `app.json` holds, and the handler would look for an attachment folder that does not exist and move
-         * nothing.
-         */
-        await app.vault.saveConfig();
-
         // The values the handler reads, at the moment of each rename it handles; the failure report quotes them.
         const configsAtRenames: string[] = [];
         renameEventRef = app.vault.on('rename', (file, oldPath) => {
@@ -292,10 +293,8 @@ async function runBatchMove(input: BatchMoveInput): Promise<BatchMoveResult> {
         if (renameEventRef) {
           app.vault.offref(renameEventRef);
         }
-        app.vault.setConfig('alwaysUpdateLinks', originalAlwaysUpdateLinks);
-        app.vault.setConfig('attachmentFolderPath', originalAttachmentFolderPath);
-        // Saved at once, so a reload of `app.json` before the debounced save cannot hand the next suite this case's folder.
-        await app.vault.saveConfig();
+        // Saved at once, so a reload of `app.json` cannot hand the next suite this case's folder.
+        await vaultConfigOverride.restore();
         /*
          * Through the adapter: a fixture teardown must not travel back through the very delete path this
          * plugin patches, which would make the cleanup part of what is under test.

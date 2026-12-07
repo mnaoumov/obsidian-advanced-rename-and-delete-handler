@@ -73,7 +73,7 @@ afterAll(async () => {
 describe('Renaming a canvas whose text nodes embed several attachments', () => {
   it('renames the attachments and rewrites every embed without breaking the text', async () => {
     const result = await evalInObsidian({
-      async callback({ app, lib: { castTo, ComponentEx, flushQueue, publishPluginApi, waitUntil } }): Promise<CanvasRenameResult> {
+      async callback({ app, lib: { castTo, ComponentEx, flushQueue, publishPluginApi, useVaultConfig, waitUntil } }): Promise<CanvasRenameResult> {
         // Under the transport's ~30s per-closure cap, not at it: two waits of 8 000 ms and one of 5 000 ms.
         const WAIT_TIMEOUT_IN_MILLISECONDS = 8000;
         // A loaded desktop aggregate in the after-layout-ready project missed a 2 s budget for the canvas index.
@@ -81,9 +81,14 @@ describe('Renaming a canvas whose text nodes embed several attachments', () => {
         const root = `rdh-canvas-multiple-links-${Date.now().toString()}`;
         const oldCanvasPath = `${root}/canvas.canvas`;
         const newCanvasPath = `${root}/board.canvas`;
-        const originalAttachmentFolderPath = app.vault.getConfig('attachmentFolderPath');
-        const originalLinkFormat = app.vault.getConfig('newLinkFormat');
-        const originalUseMarkdownLinks = app.vault.getConfig('useMarkdownLinks');
+        // Held against a late config reload, so a reload of `app.json` mid-case cannot put back what the handler reads.
+        const vaultConfigOverride = await useVaultConfig({
+          values: {
+            attachmentFolderPath: './attachments',
+            newLinkFormat: 'shortest',
+            useMarkdownLinks: true
+          }
+        });
         const stubOwner = new ComponentEx();
 
         function getPathOf(pathOrFile: null | PathHolder | string | undefined): string {
@@ -125,12 +130,6 @@ describe('Renaming a canvas whose text nodes embed several attachments', () => {
         }
 
         try {
-          app.vault.setConfig('attachmentFolderPath', './attachments');
-          app.vault.setConfig('newLinkFormat', 'shortest');
-          app.vault.setConfig('useMarkdownLinks', true);
-          // Saved at once, so a reload of `app.json` mid-case cannot put back what the handler reads.
-          await app.vault.saveConfig();
-
           stubOwner.load();
           publishPluginApi({
             api: {
@@ -239,10 +238,7 @@ describe('Renaming a canvas whose text nodes embed several attachments', () => {
         } finally {
           await flushQueue();
           stubOwner.unload();
-          app.vault.setConfig('attachmentFolderPath', originalAttachmentFolderPath);
-          app.vault.setConfig('newLinkFormat', originalLinkFormat);
-          app.vault.setConfig('useMarkdownLinks', originalUseMarkdownLinks);
-          await app.vault.saveConfig();
+          await vaultConfigOverride.restore();
           if (await app.vault.adapter.exists(root)) {
             await app.vault.adapter.rmdir(root, true);
           }

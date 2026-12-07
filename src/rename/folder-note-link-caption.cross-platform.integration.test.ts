@@ -100,6 +100,7 @@ describe('Turning a note into a folder note', () => {
         app,
         lib: {
           flushQueue,
+          useVaultConfig,
           waitUntil
         },
         pluginId,
@@ -176,18 +177,17 @@ describe('Turning a note into a folder note', () => {
           throw new Error(`a real ${FOLDER_NOTES_PLUGIN_ID} plugin is loaded, which this suite would shadow`);
         }
 
-        const originalAlwaysUpdateLinks = app.vault.getConfig('alwaysUpdateLinks');
-        const originalNewLinkFormat = app.vault.getConfig('newLinkFormat');
-        const originalUseMarkdownLinks = app.vault.getConfig('useMarkdownLinks');
+        // Held against a late config reload until the `finally` restores it; a failed set restores itself.
+        const vaultConfigOverride = await useVaultConfig({
+          values: {
+            alwaysUpdateLinks: true,
+            newLinkFormat: 'absolute',
+            useMarkdownLinks: true
+          }
+        });
 
-        // Everything that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
+        // Everything else that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
         try {
-          // Saved at once, so a config reload cannot bring `app.json`'s older values back mid-case.
-          app.vault.setConfig('alwaysUpdateLinks', true);
-          app.vault.setConfig('newLinkFormat', 'absolute');
-          app.vault.setConfig('useMarkdownLinks', true);
-          await app.vault.saveConfig();
-
           // Only its settings, the one part of that plugin the library reads.
           Object.assign(app.plugins.plugins, {
             [FOLDER_NOTES_PLUGIN_ID]: {
@@ -231,10 +231,7 @@ describe('Turning a note into a folder note', () => {
         } finally {
           // The stand-in is removed before the folder, so no other suite ever sees a `folder-notes` setup.
           Reflect.deleteProperty(app.plugins.plugins, FOLDER_NOTES_PLUGIN_ID);
-          app.vault.setConfig('alwaysUpdateLinks', originalAlwaysUpdateLinks);
-          app.vault.setConfig('newLinkFormat', originalNewLinkFormat);
-          app.vault.setConfig('useMarkdownLinks', originalUseMarkdownLinks);
-          await app.vault.saveConfig();
+          await vaultConfigOverride.restore();
           // Through the adapter, so the teardown does not travel back through the delete path this plugin patches.
           if (await app.vault.adapter.exists(FOLDER)) {
             await app.vault.adapter.rmdir(FOLDER, true);

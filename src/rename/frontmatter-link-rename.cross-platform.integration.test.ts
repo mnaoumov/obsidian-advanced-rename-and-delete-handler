@@ -111,6 +111,7 @@ describe('Moving a note linked from a frontmatter property', () => {
         app,
         lib: {
           flushQueue,
+          useVaultConfig,
           waitUntil
         },
         newLinkFormat: linkFormat,
@@ -189,15 +190,19 @@ describe('Moving a note linked from a frontmatter property', () => {
           }
         }
 
-        const originalAlwaysUpdateLinks = app.vault.getConfig('alwaysUpdateLinks');
-        const originalNewLinkFormat = app.vault.getConfig('newLinkFormat');
+        /*
+         * `alwaysUpdateLinks`: Obsidian otherwise asks for confirmation through a modal, which would stall a headless run.
+         * Held against a late config reload until the `finally` restores it; a failed set restores itself.
+         */
+        const vaultConfigOverride = await useVaultConfig({
+          values: {
+            alwaysUpdateLinks: true,
+            newLinkFormat: linkFormat
+          }
+        });
 
-        // Everything that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
+        // Everything else that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
         try {
-          // Obsidian otherwise asks for confirmation through a modal, which would stall a headless run.
-          app.vault.setConfig('alwaysUpdateLinks', true);
-          app.vault.setConfig('newLinkFormat', linkFormat);
-
           // The two settings the report names, stated so the scenario cannot drift with the defaults.
           await applySettings({
             shouldHandleRenames: true,
@@ -259,10 +264,8 @@ describe('Moving a note linked from a frontmatter property', () => {
             resolvedFrontmatterLinkPaths: frontmatterLinks.map((link) => app.metadataCache.getFirstLinkpathDest(link.link, SOURCE)?.path ?? null)
           };
         } finally {
-          app.vault.setConfig('alwaysUpdateLinks', originalAlwaysUpdateLinks);
-          app.vault.setConfig('newLinkFormat', originalNewLinkFormat);
-          // Saved at once, so a reload of `app.json` before the debounced save cannot hand the next suite this case's format.
-          await app.vault.saveConfig();
+          // Saved at once, so a reload of `app.json` cannot hand the next suite this case's format.
+          await vaultConfigOverride.restore();
           /*
            * Through the adapter, as the other suites do: a fixture teardown must not travel back through the
            * very delete path this plugin patches, which would make the cleanup part of what is under test.

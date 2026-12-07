@@ -104,6 +104,7 @@ describe('Moving a folder holding a note with unparseable frontmatter', () => {
         app,
         lib: {
           flushQueue,
+          useVaultConfig,
           waitUntil
         },
         pluginId,
@@ -181,7 +182,11 @@ describe('Moving a folder holding a note with unparseable frontmatter', () => {
           }
         }
 
-        const originalAlwaysUpdateLinks = app.vault.getConfig('alwaysUpdateLinks');
+        /*
+         * Obsidian otherwise asks for confirmation through a modal, which would stall a headless run.
+         * Held against a late config reload until the `finally` restores it; a failed set restores itself.
+         */
+        const vaultConfigOverride = await useVaultConfig({ values: { alwaysUpdateLinks: true } });
         const originalConsoleError = console.error;
         const consoleErrors: string[] = [];
         // Synchronous, so the restore cannot interleave with an await the way an assignment in the `finally` could.
@@ -189,11 +194,8 @@ describe('Moving a folder holding a note with unparseable frontmatter', () => {
           console.error = originalConsoleError;
         }
 
-        // Everything that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
+        // Everything else that mutates shared state sits inside the `try`, so the `finally` below puts the vault back however this ends.
         try {
-          // Obsidian otherwise asks for confirmation through a modal, which would stall a headless run.
-          app.vault.setConfig('alwaysUpdateLinks', true);
-
           await applySettings({ shouldHandleRenames: true });
 
           await app.vault.createFolder(OLD_FOLDER);
@@ -255,7 +257,7 @@ describe('Moving a folder holding a note with unparseable frontmatter', () => {
           };
         } finally {
           restoreConsoleError();
-          app.vault.setConfig('alwaysUpdateLinks', originalAlwaysUpdateLinks);
+          await vaultConfigOverride.restore();
           /*
            * Through the adapter, as the other suites do: a fixture teardown must not travel back through the
            * very delete path this plugin patches, which would make the cleanup part of what is under test.

@@ -63,7 +63,7 @@ describe('case-only rename', () => {
     { isMarkdown: false, linkKind: 'wikilink' }
   ])('rewrites $linkKind links straight to the new case of a renamed folder', async ({ isMarkdown }) => {
     const result = await evalInObsidian({
-      async callback({ app, isMarkdownLink, lib: { flushQueue, waitUntil } }): Promise<CaseOnlyRenameResult> {
+      async callback({ app, isMarkdownLink, lib: { flushQueue, useVaultConfig, waitUntil } }): Promise<CaseOnlyRenameResult> {
         // Under the transport's ~30s per-closure cap, not at it.
         const WAIT_TIMEOUT_IN_MILLISECONDS = 8000;
         const ROOT = `case-only-folder-rename-${Date.now().toString()}`;
@@ -72,8 +72,12 @@ describe('case-only rename', () => {
         const NOTE = `${ROOT}/note.md`;
         const ATTACHMENT_NAMES = ['one.png', 'two.png', 'three.png', 'four.png'];
 
-        const originalNewLinkFormat = app.vault.getConfig('newLinkFormat');
-        const originalUseMarkdownLinks = app.vault.getConfig('useMarkdownLinks');
+        const vaultConfigOverride = await useVaultConfig({
+          values: {
+            newLinkFormat: 'relative',
+            useMarkdownLinks: isMarkdownLink
+          }
+        });
         const temporaryPaths: string[] = [];
         const eventRef = app.vault.on('rename', (file) => {
           if (file.name.startsWith('__temp__')) {
@@ -82,10 +86,6 @@ describe('case-only rename', () => {
         });
 
         try {
-          app.vault.setConfig('newLinkFormat', 'relative');
-          app.vault.setConfig('useMarkdownLinks', isMarkdownLink);
-          await app.vault.saveConfig();
-
           await app.vault.createFolder(OLD_FOLDER);
           for (const name of ATTACHMENT_NAMES) {
             await app.vault.createBinary(`${OLD_FOLDER}/${name}`, new ArrayBuffer(8));
@@ -124,9 +124,7 @@ describe('case-only rename', () => {
         } finally {
           app.vault.offref(eventRef);
           await flushQueue();
-          app.vault.setConfig('newLinkFormat', originalNewLinkFormat);
-          app.vault.setConfig('useMarkdownLinks', originalUseMarkdownLinks);
-          await app.vault.saveConfig();
+          await vaultConfigOverride.restore();
           const root = app.vault.getFolderByPath(ROOT);
           if (root) {
             await app.fileManager.trashFile(root);
@@ -146,13 +144,13 @@ describe('case-only rename', () => {
 
   it('makes the own attachment folder of a note follow the note to its new case', async () => {
     const result = await evalInObsidian({
-      async callback({ app, lib: { castTo, ComponentEx, flushQueue, publishPluginApi, waitUntil } }): Promise<CaseOnlyRenameResult> {
+      async callback({ app, lib: { castTo, ComponentEx, flushQueue, publishPluginApi, useVaultConfig, waitUntil } }): Promise<CaseOnlyRenameResult> {
         // Under the transport's ~30s per-closure cap, not at it.
         const WAIT_TIMEOUT_IN_MILLISECONDS = 8000;
         const ROOT = `case-only-note-rename-${Date.now().toString()}`;
         const OLD_NOTE = `${ROOT}/Alpha.md`;
         const NEW_NOTE = `${ROOT}/ALPHA.md`;
-        const originalNewLinkFormat = app.vault.getConfig('newLinkFormat');
+        const vaultConfigOverride = await useVaultConfig({ values: { newLinkFormat: 'absolute' } });
         const stubOwner = new ComponentEx();
         const temporaryPaths: string[] = [];
         const eventRef = app.vault.on('rename', (file) => {
@@ -162,9 +160,6 @@ describe('case-only rename', () => {
         });
 
         try {
-          app.vault.setConfig('newLinkFormat', 'absolute');
-          await app.vault.saveConfig();
-
           // The only resolver that gives a note a folder of its own is the one `Custom Attachment Location` publishes.
           stubOwner.load();
           publishPluginApi({
@@ -211,8 +206,7 @@ describe('case-only rename', () => {
           app.vault.offref(eventRef);
           await flushQueue();
           stubOwner.unload();
-          app.vault.setConfig('newLinkFormat', originalNewLinkFormat);
-          await app.vault.saveConfig();
+          await vaultConfigOverride.restore();
           const root = app.vault.getFolderByPath(ROOT);
           if (root) {
             await app.fileManager.trashFile(root);

@@ -106,6 +106,7 @@ async function runDeleteNote(input: DeleteNoteInput): Promise<DeleteNoteResult> 
       app,
       lib: {
         flushQueue,
+        useVaultConfig,
         waitUntil
       },
       pluginId,
@@ -173,13 +174,10 @@ async function runDeleteNote(input: DeleteNoteInput): Promise<DeleteNoteResult> 
         }
       }
 
-      const originalAttachmentFolderPath = app.vault.getConfig('attachmentFolderPath');
+      // Held against a late config reload, so a reload of `app.json` mid-case cannot put back a folder the handler would then look for in vain.
+      const vaultConfigOverride = await useVaultConfig({ values: { attachmentFolderPath: ATTACHMENT_FOLDER } });
 
       try {
-        app.vault.setConfig('attachmentFolderPath', ATTACHMENT_FOLDER);
-        // Saved at once, so a reload of `app.json` mid-case cannot put back a folder the handler would then look for in vain.
-        await app.vault.saveConfig();
-
         await applySettings({
           emptyFolderBehavior: 'Delete',
           shouldDeleteEmptyNoteFolders,
@@ -212,9 +210,8 @@ async function runDeleteNote(input: DeleteNoteInput): Promise<DeleteNoteResult> 
           doesNoteFolderExist: await app.vault.adapter.exists(NOTE_FOLDER)
         };
       } finally {
-        app.vault.setConfig('attachmentFolderPath', originalAttachmentFolderPath);
-        // Saved at once, so a reload of `app.json` before the debounced save cannot hand the next suite this case's folder.
-        await app.vault.saveConfig();
+        // Saved at once, so a reload of `app.json` cannot hand the next suite this case's folder.
+        await vaultConfigOverride.restore();
         /*
          * Through the adapter: a fixture teardown must not travel back through the very delete path this
          * plugin patches, which would make the cleanup part of what is under test.
