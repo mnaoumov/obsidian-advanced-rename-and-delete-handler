@@ -142,6 +142,81 @@ describe('notes moved one after another by awaited renameFile calls', () => {
     });
   });
 
+  it('leaves every relative frontmatter markdown link resolving', async () => {
+    const result = await evalInObsidian({
+      async callback({ app, lib: { flushQueue, useVaultConfig, waitUntil } }): Promise<Record<string, string>> {
+        // Under the transport's ~30s per-closure cap, not at it.
+        const WAIT_TIMEOUT_IN_MILLISECONDS = 8000;
+        const root = `sequential-frontmatter-moves-${Date.now().toString()}`;
+        const files: Record<string, string> = {
+          'aisle-nas.md': '# NAS\n',
+          'journey-drive.md': '---\npartOf: "[aisle-nas](<./aisle-nas.md>)"\n---\n',
+          'Script/about-nas.md': '---\nabout: "[aisle-nas](<../aisle-nas.md>)"\n---\n'
+        };
+        const moves: [string, string][] = [
+          ['journey-drive.md', 'Drive/journey-drive.md'],
+          ['aisle-nas.md', 'NAS/aisle-nas.md']
+        ];
+        const vaultConfigOverride = await useVaultConfig({ values: { newLinkFormat: 'relative', useMarkdownLinks: true } });
+        try {
+          for (const folder of ['', '/Script', '/Drive', '/NAS']) {
+            await app.vault.createFolder(`${root}${folder}`);
+          }
+          for (const [path, content] of Object.entries(files)) {
+            await app.vault.create(`${root}/${path}`, content);
+          }
+          await waitUntil({
+            message: 'both frontmatter links of the fixture resolve',
+            predicate: () =>
+              ['journey-drive.md', 'Script/about-nas.md'].every((path) => {
+                const link = app.metadataCache.getCache(`${root}/${path}`)?.frontmatterLinks?.[0];
+                return !!link && app.metadataCache.getFirstLinkpathDest(link.link, `${root}/${path}`) !== null;
+              }),
+            timeoutInMilliseconds: WAIT_TIMEOUT_IN_MILLISECONDS
+          });
+
+          for (const [oldPath, newPath] of moves) {
+            const file = app.vault.getFileByPath(`${root}/${oldPath}`);
+            if (!file) {
+              throw new Error(`No file at ${oldPath}`);
+            }
+            await app.fileManager.renameFile(file, `${root}/${newPath}`);
+          }
+
+          await waitUntil({
+            message: 'both frontmatter links name the moved note',
+            predicate: async () => {
+              const contents = await Promise.all(['Drive/journey-drive.md', 'Script/about-nas.md'].map(async (path) => await app.vault.adapter.read(`${root}/${path}`)));
+              return contents.every((content) => content.includes('NAS/aisle-nas.md'));
+            },
+            timeoutInMilliseconds: WAIT_TIMEOUT_IN_MILLISECONDS
+          }).catch(() => undefined);
+          await flushQueue();
+
+          const contents: Record<string, string> = {};
+          for (const file of app.vault.getMarkdownFiles()) {
+            if (file.path.startsWith(`${root}/`)) {
+              contents[file.path.slice(root.length + 1)] = await app.vault.read(file);
+            }
+          }
+          return contents;
+        } finally {
+          await flushQueue();
+          await vaultConfigOverride.restore();
+          const folder = app.vault.getFolderByPath(root);
+          if (folder) {
+            await app.fileManager.trashFile(folder);
+          }
+        }
+      }
+    });
+    expect(result).toEqual({
+      'Drive/journey-drive.md': '---\npartOf: "[aisle-nas](<../NAS/aisle-nas.md>)"\n---\n',
+      'NAS/aisle-nas.md': '# NAS\n',
+      'Script/about-nas.md': '---\nabout: "[aisle-nas](<../NAS/aisle-nas.md>)"\n---\n'
+    });
+  });
+
   it('rewrites every embed of images moved one after another', async () => {
     const result = await evalInObsidian({
       async callback({ app, lib: { flushQueue, useVaultConfig, waitUntil } }): Promise<string> {
