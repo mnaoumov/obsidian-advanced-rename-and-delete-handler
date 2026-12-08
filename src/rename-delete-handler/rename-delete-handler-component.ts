@@ -9,8 +9,8 @@ import type { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/pl
 import type {
   BacklinkConversionParams,
   EditBacklinksSnapshotParams,
-  UpdateLinkParams,
-  UpdateReferencesInFileParams
+  EditReferencesParams,
+  UpdateLinkParams
 } from '@mnaoumov/obsidian-lib/link';
 import type { LinkUpdateProgressReporter } from '@mnaoumov/obsidian-lib/link-update-progress';
 import type { ResourceLockComponent } from '@mnaoumov/obsidian-lib/resource-lock';
@@ -59,8 +59,7 @@ import {
   editReferences,
   extractReferenceFile,
   splitSubpath,
-  updateLink,
-  updateReferencesInFile
+  updateLink
 } from '@mnaoumov/obsidian-lib/link';
 import {
   getBacklinksForFileOrPath,
@@ -1430,15 +1429,7 @@ class RenameHandler {
       }
 
       if (isNote(this.newPath)) {
-        await updateReferencesInFile(normalizeOptionalProperties<UpdateReferencesInFileParams>({
-          app: this.app,
-          newSourcePathOrFile: this.newPath,
-          oldSourcePathOrFile: this.oldPath,
-          pluginNoticeComponent,
-          resourceLockComponent: this.resourceLockComponent,
-          shouldFailOnMissingFile: false,
-          shouldUpdateFileNameAlias: settings.shouldUpdateFileNameAliases
-        }));
+        await this.updateOwnReferences(settings.shouldUpdateFileNameAliases);
         this.abortSignal.throwIfAborted();
       }
 
@@ -1510,6 +1501,33 @@ class RenameHandler {
     }
   }
 
+  /**
+   * Finds the file a reference of the renamed note named from its old path, when that file was renamed after the note.
+   *
+   * @param reference - A reference of the renamed note.
+   * @returns The file, or `null` when the reference named no file that moved since.
+   */
+  private findRenamedReferenceTarget(reference: Reference): null | TFile {
+    const formerTarget = extractReferenceFile({ app: this.app, reference, shouldAllowNonExistingFile: true, sourcePathOrFile: this.oldPath });
+    if (!formerTarget) {
+      return null;
+    }
+
+    const formerTargetPaths = extname(formerTarget.path) ? [formerTarget.path] : [formerTarget.path, `${formerTarget.path}.md`];
+    for (const formerTargetPath of formerTargetPaths) {
+      const currentTargetPath = this.renameOriginCursor.resolve(formerTargetPath);
+      if (currentTargetPath === formerTargetPath) {
+        continue;
+      }
+      const currentTarget = getFileOrNull({ app: this.app, pathOrFile: currentTargetPath });
+      if (currentTarget) {
+        return currentTarget;
+      }
+    }
+
+    return null;
+  }
+
   private async refreshLinks(): Promise<void> {
     /*
      * The backlinks captured in the `rename` event name each linking note by the path it had then. A linking note
@@ -1556,6 +1574,47 @@ class RenameHandler {
     this.handledRenames.add(oldPath, newPath);
     newPath = await renameSafe({ app: this.app, newPath, oldPathOrAbstractFile: oldPath });
     return newPath;
+  }
+
+  /**
+   * Rewrites the renamed note's own links so each one, read from the note's new path, names the file it named from
+   * the old path when the note was renamed.
+   *
+   * This job runs from a serial queue, so the files the note links to may have been renamed since the note was. A
+   * script that moves notes one awaited `renameFile` after another does exactly that, and a relative link to a
+   * note moved after this one no longer resolves from the old path: Obsidian's own lookup finds nothing there. The
+   * target's own job cannot repair it either, because the link, read from the note's new path, already named no
+   * file when that job captured the target's backlinks. So a link that no longer resolves is followed from the
+   * path it named when this rename happened, through the renames recorded since.
+   *
+   * @param shouldUpdateFileNameAlias - Whether an alias equal to the old file name is updated.
+   */
+  private async updateOwnReferences(shouldUpdateFileNameAlias: boolean | undefined): Promise<void> {
+    if (isCanvasFile(this.newPath) && !this.app.internalPlugins.getEnabledPluginById(InternalPluginName.Canvas)) {
+      return;
+    }
+
+    await editReferences(normalizeOptionalProperties<EditReferencesParams>({
+      app: this.app,
+      pathOrFile: this.newPath,
+      pluginNoticeComponent: this.pluginNoticeComponent,
+      referenceConverter: (reference) => {
+        const targetFile = extractReferenceFile({ app: this.app, reference, sourcePathOrFile: this.oldPath })
+          ?? this.findRenamedReferenceTarget(reference);
+        return targetFile
+          ? updateLink(normalizeOptionalProperties<UpdateLinkParams>({
+            app: this.app,
+            newSourcePathOrFile: this.newPath,
+            newTargetPathOrFile: targetFile,
+            oldSourcePathOrFile: this.oldPath,
+            reference,
+            shouldUpdateFileNameAlias
+          }))
+          : undefined;
+      },
+      resourceLockComponent: this.resourceLockComponent,
+      shouldFailOnMissingFile: false
+    }));
   }
 }
 
