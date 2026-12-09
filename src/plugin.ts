@@ -171,6 +171,19 @@ export class Plugin extends PluginBase {
     ];
   }
 
+  /**
+   * Keeps the library from offering to disable or uninstall this plugin once the last plugin that declared it
+   * as a dependency goes.
+   *
+   * `Custom Attachment Location` and `Consistent Attachments and Links` make users install this plugin, but
+   * it handles renames and deletes on its own, so it stays useful after they are gone.
+   *
+   * @returns Always `true`.
+   */
+  protected override isUsefulWithoutDependents(): boolean {
+    return true;
+  }
+
   protected override async onloadImpl(): Promise<void> {
     const pluginSettingsComponent = this.addChild(
       new PluginSettingsComponentImpl({

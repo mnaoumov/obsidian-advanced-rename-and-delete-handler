@@ -56,6 +56,10 @@ interface PluginConflictsProbe {
   readonly getPluginConflicts: () => PluginConflict[];
 }
 
+interface PluginDependentsProbe {
+  readonly isUsefulWithoutDependents: () => boolean;
+}
+
 interface PluginGateProbe {
   readonly pluginGateComponent: PluginGateComponent;
 }
@@ -406,6 +410,12 @@ describe('Plugin', () => {
 
       expect(castTo<PluginsLike>(app.plugins).disablePlugin).not.toHaveBeenCalled();
       plugin.unload();
+    });
+
+    it('should stay useful without the plugins that depend on it', () => {
+      const plugin = new Plugin(createConfiguredApp(), PLUGIN_MANIFEST);
+
+      expect(castTo<PluginDependentsProbe>(plugin).isUsefulWithoutDependents()).toBe(true);
     });
 
     it('should block every plugin that still owns a rename/delete handler', async () => {
