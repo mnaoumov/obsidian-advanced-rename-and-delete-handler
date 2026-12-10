@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## 3.7.0
+
+This release has 2 new features, 1 fix and 4 documentation changes. 8 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### New
+
+- **settings:** link the update notice straight to the repository changelog
+- **plugin:** stay useful without dependents, so no orphan prompt is offered
+
+### Fixed
+
+- **rename:** follow a moved note's link to a note moved after it
+
+### Documentation
+
+- move the README to the four-audience shape
+- record the hero film of a note move
+- build the documentation site from the demo vault
+- **agents:** name the `Backlink Cache` successor in the backlink notes
+
 ## 3.6.1
 
 This release has 1 fix. 2 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
