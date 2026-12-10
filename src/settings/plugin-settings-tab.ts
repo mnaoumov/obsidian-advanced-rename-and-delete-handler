@@ -228,13 +228,14 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
           }),
           this.settingEx({
             desc: createFragment((f) => {
-              f.appendText('Whether a rename or move also rewrites a plain-text path held in a frontmatter property, such as ');
+              // eslint-disable-next-line obsidian-dev-toolkit/no-user-facing-frontmatter -- A setting description keeps frontmatter once for settings search; the rule reads only setDesc, not a desc fragment.
+              f.appendText('Whether a rename or move also rewrites a plain-text path held in properties (frontmatter), such as ');
               appendCodeBlock(f, 'source: sources/meeting.md');
               f.appendText('. Obsidian updates only the links in properties, not bare paths.');
               f.createEl('br');
               f.appendText('Only a value equal to the old path, extension included, is rewritten.');
             }),
-            name: 'Should update plain paths in frontmatter',
+            name: 'Should update plain paths in properties',
             render: (setting) => {
               setting.addToggle((toggle) => {
                 this.bind({
@@ -395,7 +396,7 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
               appendCodeBlock(f, 'property:name');
               f.appendText(' or ');
               appendCodeBlock(f, 'property:name=value');
-              f.appendText(' frontmatter match such as ');
+              f.appendText(' property match such as ');
               appendCodeBlock(f, 'property:excalidraw-plugin');
               f.appendText(', which is how ');
               appendCodeBlock(f, 'Excalidraw');

@@ -27,7 +27,7 @@ interface FrontmatterPathUpdateResult {
   readonly noticeTexts: readonly string[];
 }
 
-describe('Plain paths in frontmatter after a rename', () => {
+describe('Plain paths in properties after a rename', () => {
   it('follow the moved folder and the renamed note', async () => {
     const result = await renameAndRead();
 
@@ -41,7 +41,7 @@ describe('Plain paths in frontmatter after a rename', () => {
       ---
       rdh-fm/Projects/rdh Plan.md
     `}\n`);
-    expect(result.noticeTexts).toEqual([expect.stringContaining('Updated 3 paths in the frontmatter of 1 note.')]);
+    expect(result.noticeTexts).toEqual([expect.stringContaining('Updated 3 paths in the properties of 1 note.')]);
   });
 });
 
@@ -113,7 +113,7 @@ async function renameAndRead(): Promise<FrontmatterPathUpdateResult> {
         });
         await waitUntil({
           message: 'the notice is shown',
-          predicate: () => [...document.querySelectorAll('.notice')].some((noticeEl) => !noticesBefore.has(noticeEl) && noticeEl.textContent.includes('frontmatter')),
+          predicate: () => [...document.querySelectorAll('.notice')].some((noticeEl) => !noticesBefore.has(noticeEl) && noticeEl.textContent.includes('in the properties of')),
           timeoutInMilliseconds: WAIT_TIMEOUT_IN_MILLISECONDS
         });
 
@@ -122,7 +122,7 @@ async function renameAndRead(): Promise<FrontmatterPathUpdateResult> {
           noticeTexts: [...document.querySelectorAll('.notice')]
             .filter((noticeEl) => !noticesBefore.has(noticeEl))
             .map((noticeEl) => noticeEl.textContent)
-            .filter((text) => text.includes('frontmatter'))
+            .filter((text) => text.includes('in the properties of'))
         };
       } finally {
         await configureCommunityPlugin({

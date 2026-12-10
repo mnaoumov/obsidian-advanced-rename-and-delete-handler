@@ -66,7 +66,7 @@ SOFTWARE.
 
 Source: <https://github.com/goeun23/obsidian-plain-path-relink>, read at commit `c98c5c390a658824daae3adbc763ddfd0bd2a02b`.
 
-Adapted in `src/frontmatter-paths/frontmatter-path-rewriter.ts`: rewriting a plain-text path in frontmatter only where it equals a moved file's old path, extension included.
+Adapted in `src/frontmatter-paths/frontmatter-path-rewriter.ts`: rewriting a plain-text path in a property only where it equals a moved file's old path, extension included.
 
 ```text
 MIT License

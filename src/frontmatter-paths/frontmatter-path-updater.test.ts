@@ -83,7 +83,7 @@ describe('FrontmatterPathUpdater', () => {
     expect(await read('notes/two.md')).toBe('---\nsources:\n  - New/a.md\n---\n');
     expect(await read('notes/other.md')).toBe('---\nsource: Elsewhere/a.md\n---\n');
     expect(process.mock.calls.map(([file]) => file.path).sort()).toEqual(['notes/one.md', 'notes/two.md']);
-    expect(showNotice).toHaveBeenCalledWith('Updated 3 paths in the frontmatter of 2 notes.');
+    expect(showNotice).toHaveBeenCalledWith('Updated 3 paths in the properties of 2 notes.');
   });
 
   it('should leave a value equal to a renamed folder alone', async () => {
