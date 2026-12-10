@@ -53,6 +53,13 @@ interface RenameDeleteHandlerOwner {
   readonly firstSupportedVersion: string;
 
   /**
+   * The name the plugin was listed under before a rename, if it had one. A blocked version is old enough to
+   * still carry that name in the user's plugin list, while the update the block asks for installs the renamed
+   * plugin, so the reason names both.
+   */
+  readonly formerPluginName?: string;
+
+  /**
    * The plugin id, as listed in Obsidian's community plugin registry.
    */
   readonly pluginId: string;
@@ -75,8 +82,8 @@ interface RenameDeleteHandlerOwner {
  * conflict and stands aside while one of them is enabled at a version that still owns the handler.
  *
  * Every version named here has shipped, measured 2026-09-20: `Custom Attachment Location` 12.0.1,
- * `Consistent Attachments and Links` 4.0.1, `Better Markdown Links` 5.0.1, `External Rename Handler` 4.0.1
- * and `Frontmatter Markdown Links` 3.0.2. So the block can dead-end nobody — the update each entry asks for exists — which is
+ * `Consistent Attachments and Links` 4.0.1, `Advanced Link Format` 5.0.1 (named `Better Markdown Links` until
+ * 6.10.0), `External Rename Handler` 4.0.1 and `Frontmatter Markdown Links` 3.0.2. So the block can dead-end nobody — the update each entry asks for exists — which is
  * what the wording below is written against.
  *
  * TODO: drop an entry outright once every version that still owns a handler is old enough to have aged out.
@@ -94,8 +101,9 @@ const RENAME_DELETE_HANDLER_OWNERS: readonly RenameDeleteHandlerOwner[] = [
   },
   {
     firstSupportedVersion: '5.0.0',
+    formerPluginName: 'Better Markdown Links',
     pluginId: 'better-markdown-links',
-    pluginName: 'Better Markdown Links'
+    pluginName: 'Advanced Link Format'
   },
   {
     firstSupportedVersion: '4.0.0',
@@ -155,7 +163,8 @@ export class Plugin extends PluginBase {
         conflictingVersionRange: `<${owner.firstSupportedVersion}`,
         pluginId: owner.pluginId,
         pluginName: owner.pluginName,
-        reason: `This plugin is waiting for ${owner.pluginName} ${owner.firstSupportedVersion} or newer.`
+        reason: `This plugin is waiting for ${owner.pluginName} ${owner.firstSupportedVersion} or newer`
+          + `${owner.formerPluginName === undefined ? '' : ` (formerly ${owner.formerPluginName})`}.`
           + ' Until then that plugin handles renames and deletes itself, and two handlers acting on one'
           + ' rename corrupt links between them. Update it and this plugin picks the work back up on its'
           + ' own, with no restart and nothing here to switch back on.',

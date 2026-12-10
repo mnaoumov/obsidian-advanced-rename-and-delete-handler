@@ -458,6 +458,22 @@ describe('Plugin', () => {
       plugin.unload();
     });
 
+    // `Advanced Link Format` was `Better Markdown Links` until 6.10.0. Every blocked version still carries the old
+    // name, and the update the block asks for installs the renamed plugin, so the reason names both.
+    it('should name a renamed plugin by its new name and its former one', async () => {
+      const plugin = new Plugin(createConfiguredApp(), PLUGIN_MANIFEST);
+      await plugin.onload();
+
+      const conflict = castTo<PluginConflictsProbe>(plugin).getPluginConflicts()
+        .find((candidate) => candidate.pluginId === 'better-markdown-links');
+
+      expect(conflict?.pluginName).toBe('Advanced Link Format');
+      expect(conflict?.reason).toContain(
+        'waiting for Advanced Link Format 5.0.0 or newer (formerly Better Markdown Links).'
+      );
+      plugin.unload();
+    });
+
     it('should declare the Delete empty folders overlap as a warning rather than a block', async () => {
       const plugin = new Plugin(createConfiguredApp(), PLUGIN_MANIFEST);
       await plugin.onload();
