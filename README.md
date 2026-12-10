@@ -32,7 +32,7 @@ The documentation is an interactive demo vault, with buttons that perform the re
 
 ### Renaming and moving
 
-Obsidian updates the links pointing at a renamed note and stops there. This plugin also moves the attachments the note owns, renames its attachment folder, keeps link display text in step unless somebody gave the link their own words, and rewrites the paths Obsidian never reads: HTML `src` and `href` paths, paths and links inside Bases filters and formulas, and plain paths in frontmatter. A path left in another plugin's settings is named in a notice.
+Obsidian updates the links pointing at a renamed note and stops there. This plugin also moves the attachments the note owns, renames its attachment folder, keeps link display text in step unless somebody gave the link their own words, and rewrites the paths Obsidian never reads: HTML `src` and `href` paths, paths and links inside Bases filters and formulas, and plain paths in properties (the YAML frontmatter at the top of the note). A path left in another plugin's settings is named in a notice.
 
 <!-- markdownlint-disable MD033 -->
 
@@ -105,7 +105,7 @@ More: [Living with other plugins](https://github.com/mnaoumov/obsidian-advanced-
 | [`Move Files`](https://community.obsidian.md/plugins/move-files) | Command gathers linked files into a note-specific folder and updates links | Different trigger: follows renames automatically |
 | [`Note Attachment Folder`](https://community.obsidian.md/plugins/note-attachment-folder) | Same-name attachment folder per note; captures pastes; folder follows renames and moves; trashed with the note | Same lifecycle goal; any attachment layout rather than one folder per note; no paste capture |
 | [`Note Folder Autorename`](https://community.obsidian.md/plugins/note-folder-autorename) | Folder-note convention; folder follows note moves/renames | Different grouping: linked attachments rather than one companion folder |
-| [`Plain Path Relink`](https://community.obsidian.md/plugins/plain-path-relink) | Rewrites plain-text paths in frontmatter and inline code after a move; logs mentions left unchanged | Overlapping frontmatter paths, plus HTML and Bases paths, attachments and deletions; no inline code or log |
+| [`Plain Path Relink`](https://community.obsidian.md/plugins/plain-path-relink) | Rewrites plain-text paths in properties and inline code after a move; logs mentions left unchanged | Overlapping property paths, plus HTML and Bases paths, attachments and deletions; no inline code or log |
 | [`Remove Empty Assets`](https://community.obsidian.md/plugins/remove-empty-assets) | Periodic/startup/deletion cleanup of empty attachment folders | Broader cleanup: attachment files as well as folders |
 | [`Remove Empty Folders`](https://community.obsidian.md/plugins/remove-empty-folders) | Explorer action removes empty folders one level per run | Broader sweep: whole vault, deepest first, in one command |
 | [`Resource Link Refactor`](https://github.com/Todestrieb-0/Resource-Link-Refactor) | Unlisted; fixes attachment references after renames outside Obsidian; paths in properties and HTML attributes; optional attachment moves | Overlapping HTML paths; renames made inside Obsidian only; deletions too |

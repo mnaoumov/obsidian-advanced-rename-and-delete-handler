@@ -215,8 +215,7 @@ beforeAll(async () => {
         timeoutInMilliseconds: SETTLE_TIMEOUT_IN_MILLISECONDS
       });
 
-      // Otherwise Obsidian asks for confirmation through a modal, which a capture run cannot answer.
-      app.vault.setConfig('alwaysUpdateLinks', true);
+      // No alwaysUpdateLinks here: the harness already turns it on, so no link-update modal waits for an answer.
       app.workspace.leftSplit.collapse();
 
       /*

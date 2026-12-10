@@ -63,7 +63,7 @@ When one is designated, the rescue moves the **whole folder** into the surviving
 With a single surviving note there is nothing to decide. With several, the plugin needs to be told which one wins, and by default it is told nothing — so it leaves the attachment alone rather than guessing.
 
 - `notePriorities`
-  - an ordered list, highest priority first. An entry is an extension such as `.md`, a `property:name=value` match against a note's frontmatter, or a `/regular expression/`. An empty list, or a tie between two notes of equal rank, means the list settles nothing.
+  - an ordered list, highest priority first. An entry is an extension such as `.md`, a `property:name=value` match against a note's properties, or a `/regular expression/`. An empty list, or a tie between two notes of equal rank, means the list settles nothing.
 
 ```code-button
 ---

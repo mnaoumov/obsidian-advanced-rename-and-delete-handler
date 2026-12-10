@@ -98,7 +98,7 @@ export class FrontmatterPathUpdater {
     }
 
     if (rewrittenCount > 0 && settings.shouldShowLinkUpdateNotice) {
-      this.pluginNoticeComponent.showNotice(`Updated ${pluralize(rewrittenCount, 'path')} in the frontmatter of ${pluralize(rewrittenFileCount, 'note')}.`);
+      this.pluginNoticeComponent.showNotice(`Updated ${pluralize(rewrittenCount, 'path')} in the properties of ${pluralize(rewrittenFileCount, 'note')}.`);
     }
   }
 
