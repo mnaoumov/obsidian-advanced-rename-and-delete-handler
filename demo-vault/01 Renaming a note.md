@@ -196,7 +196,7 @@ Obsidian updates a property only when its value is a link. [Cites the target by 
 
 ```code-button
 ---
-caption: Turn on frontmatter path updates (off by default)
+caption: Turn on property path updates (off by default)
 ---
 await require('/demoSetup.ts').changeSettings(app, { shouldUpdateFrontmatterPaths: true });
 ```
@@ -219,7 +219,7 @@ console.log(await require('/demoSetup.ts').readCitingNote(app));
 
 ```code-button
 ---
-caption: Turn frontmatter path updates off again (the default)
+caption: Turn property path updates off again (the default)
 ---
 await require('/demoSetup.ts').changeSettings(app, { shouldUpdateFrontmatterPaths: false });
 ```
