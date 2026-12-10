@@ -220,6 +220,7 @@ export class Plugin extends PluginBase {
 
     this.addChild(
       new PluginSettingsTabComponent({
+        gitHubRepo: 'mnaoumov/obsidian-advanced-rename-and-delete-handler',
         plugin: this,
         pluginSettingsTab: new PluginSettingsTab({
           // Deliberately lazy: the gate is what loads this method, so the base has not assigned it yet.
