@@ -57,6 +57,7 @@ import {
   buildBacklinksSnapshot,
   editBacklinksSnapshot,
   editReferences,
+  editReferencesInContent,
   extractReferenceFile,
   splitSubpath,
   updateLink
@@ -111,6 +112,7 @@ import {
 } from '@obsidian-typings/obsidian-public-latest/implementations';
 import {
   FileManager,
+  FileView,
   Vault
 } from 'obsidian';
 
@@ -1528,6 +1530,35 @@ class RenameHandler {
     return null;
   }
 
+  /**
+   * Checks, without locking the renamed note, whether rewriting its own links would change it.
+   *
+   * A canvas always counts as changed, because its links live in its JSON, which the markdown check cannot read.
+   *
+   * @param referenceConverter - The converter the rewrite applies.
+   * @returns Whether the rewrite would change the note.
+   */
+  private async hasOwnReferenceChanges(referenceConverter: (reference: Reference) => null | string): Promise<boolean> {
+    if (!isMarkdownFile(this.newPath)) {
+      return true;
+    }
+
+    const file = getFileOrNull({ app: this.app, pathOrFile: this.newPath });
+    if (!file) {
+      return false;
+    }
+
+    const content = await this.app.vault.read(file);
+    this.abortSignal.throwIfAborted();
+    const newContent = await editReferencesInContent({
+      abortSignal: this.abortSignal,
+      app: this.app,
+      content,
+      referenceConverter
+    });
+    return newContent !== content;
+  }
+
   private async refreshLinks(): Promise<void> {
     /*
      * The backlinks captured in the `rename` event name each linking note by the path it had then. A linking note
@@ -1587,6 +1618,10 @@ class RenameHandler {
    * file when that job captured the target's backlinks. So a link that no longer resolves is followed from the
    * path it named when this rename happened, through the renames recorded since.
    *
+   * The library's `process` locks the note before it reads it, and the lock shows in the note's tab and refuses
+   * typing. So a markdown note is checked without the lock first, and edited only when one of its links changes:
+   * otherwise every rename of an open note flashed the lock, even of a note with no links (issue #13).
+   *
    * @param shouldUpdateFileNameAlias - Whether an alias equal to the old file name is updated.
    */
   private async updateOwnReferences(shouldUpdateFileNameAlias: boolean | undefined): Promise<void> {
@@ -1594,24 +1629,30 @@ class RenameHandler {
       return;
     }
 
+    const referenceConverter = (reference: Reference): null | string => {
+      const targetFile = extractReferenceFile({ app: this.app, reference, sourcePathOrFile: this.oldPath })
+        ?? this.findRenamedReferenceTarget(reference);
+      return targetFile
+        ? updateLink(normalizeOptionalProperties<UpdateLinkParams>({
+          app: this.app,
+          newSourcePathOrFile: this.newPath,
+          newTargetPathOrFile: targetFile,
+          oldSourcePathOrFile: this.oldPath,
+          reference,
+          shouldUpdateFileNameAlias
+        }))
+        : null;
+    };
+
+    if (!await this.hasOwnReferenceChanges(referenceConverter)) {
+      return;
+    }
+
     await editReferences(normalizeOptionalProperties<EditReferencesParams>({
       app: this.app,
       pathOrFile: this.newPath,
       pluginNoticeComponent: this.pluginNoticeComponent,
-      referenceConverter: (reference) => {
-        const targetFile = extractReferenceFile({ app: this.app, reference, sourcePathOrFile: this.oldPath })
-          ?? this.findRenamedReferenceTarget(reference);
-        return targetFile
-          ? updateLink(normalizeOptionalProperties<UpdateLinkParams>({
-            app: this.app,
-            newSourcePathOrFile: this.newPath,
-            newTargetPathOrFile: targetFile,
-            oldSourcePathOrFile: this.oldPath,
-            reference,
-            shouldUpdateFileNameAlias
-          }))
-          : undefined;
-      },
+      referenceConverter,
       resourceLockComponent: this.resourceLockComponent,
       shouldFailOnMissingFile: false
     }));
@@ -2591,8 +2632,19 @@ async function editRenameBacklinks(params: EditRenameBacklinksParams): Promise<v
   const renamedLinks = getObsidianLibState('renamedLinkPaths', new Set<string>()).value;
   const linkIndexes = new Map<string, number>();
   const snapshot = new Map<string, Map<string, string>>();
+  const openFilePaths = getOpenFilePaths(params.app);
   for (const [backlinkPath, linkKeyToPathMap] of params.snapshot) {
     if (isCanvasFile(backlinkPath) && !await shouldEditCanvasHolder(params.app, backlinkPath, linkKeyToPathMap)) {
+      continue;
+    }
+
+    /*
+     * The library locks a holder before it reads it, and the lock shows in the holder's tab and refuses typing. The
+     * renamed note is always a holder of its own links, so every rename of an open note flashed the lock, even when
+     * nothing in it changed (issue #13). An open holder is therefore checked without the lock first. A closed one is
+     * not: its lock shows nowhere, and checking it would read every holder of a mass rename twice.
+     */
+    if (openFilePaths.has(backlinkPath) && !await shouldEditMarkdownHolder(params, backlinkPath, linkKeyToPathMap)) {
       continue;
     }
 
@@ -2703,6 +2755,22 @@ const FILE_EXPLORER_VIEW_TYPE = 'file-explorer';
  */
 interface SortableView {
   readonly requestSort: () => void;
+}
+
+/**
+ * Lists the files open in a workspace leaf.
+ *
+ * @param app - The Obsidian app instance.
+ * @returns The paths of the files any leaf shows.
+ */
+function getOpenFilePaths(app: App): Set<string> {
+  const paths = new Set<string>();
+  app.workspace.iterateAllLeaves((leaf) => {
+    if (leaf.view instanceof FileView && leaf.view.file) {
+      paths.add(leaf.view.file.path);
+    }
+  });
+  return paths;
 }
 
 /**
@@ -2909,6 +2977,50 @@ async function shouldEditCanvasHolder(app: App, canvasPath: string, linkKeyToPat
 
   const references = await getCanvasReferences(app, canvasPath);
   return references.some((reference) => isCanvasTextNodeReference(reference) && linkKeyToPathMap.has(getLinkIdentityKey(reference)));
+}
+
+/**
+ * Checks, without locking it, whether rewriting a markdown holder's snapshot links would change it.
+ *
+ * It converts each link the way {@link editRenameBacklinks} does, minus the bookkeeping for the notice, so the answer
+ * is the rewrite's own. A canvas, or a holder that is gone, is left to the rewrite.
+ *
+ * @param params - The rewrite's parameters.
+ * @param backlinkPath - The holder's path.
+ * @param linkKeyToPathMap - The holder's snapshot entry, keyed by {@link getLinkIdentityKey}.
+ * @returns Whether the rewrite would change the holder.
+ */
+async function shouldEditMarkdownHolder(params: EditRenameBacklinksParams, backlinkPath: string, linkKeyToPathMap: Map<string, string>): Promise<boolean> {
+  const file = getFileOrNull({ app: params.app, pathOrFile: backlinkPath });
+  if (!file || !isMarkdownFile(file)) {
+    return true;
+  }
+
+  const content = await params.app.vault.read(file);
+  params.abortSignal.throwIfAborted();
+  const newContent = await editReferencesInContent({
+    abortSignal: params.abortSignal,
+    app: params.app,
+    content,
+    referenceConverter: (reference) => {
+      if (isCanvasFileNodeReference(reference)) {
+        return null;
+      }
+
+      const oldTargetPath = linkKeyToPathMap.get(getLinkIdentityKey(reference));
+      return oldTargetPath
+        ? updateLink(normalizeOptionalProperties<UpdateLinkParams>({
+          app: params.app,
+          newSourcePathOrFile: backlinkPath,
+          newTargetPathOrFile: params.getNewTargetPath(oldTargetPath),
+          oldTargetPathOrFile: oldTargetPath,
+          reference,
+          shouldUpdateFileNameAlias: params.shouldUpdateFileNameAliases
+        }))
+        : null;
+    }
+  });
+  return newContent !== content;
 }
 
 /* v8 ignore stop */
