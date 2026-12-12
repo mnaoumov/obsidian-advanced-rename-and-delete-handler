@@ -1503,6 +1503,20 @@ class RenameHandler {
     }
   }
 
+  private findAttachmentToMove(oldPath: string): null | string {
+    if (getFileOrNull({ app: this.app, pathOrFile: oldPath })) {
+      return oldPath;
+    }
+
+    const currentPath = this.renameOriginCursor.resolve(oldPath);
+    if (currentPath === oldPath || !getFileOrNull({ app: this.app, pathOrFile: currentPath })) {
+      return null;
+    }
+
+    getLibDebugger('RenameDeleteHandler:renameHandled')(`${oldPath} was renamed to ${currentPath} before its turn; moving it from there.`);
+    return currentPath;
+  }
+
   /**
    * Finds the file a reference of the renamed note named from its old path, when that file was renamed after the note.
    *
@@ -1597,13 +1611,34 @@ class RenameHandler {
     }
   }
 
+  /**
+   * Moves one attachment of the renamed note to the path the rename map gave it.
+   *
+   * The map is filled from the vault index, and several awaits pass before each attachment's turn. A rename made
+   * outside Obsidian in that gap, such as a session moving the attachment folder on disk while `External Rename Handler`
+   * reports the note's own rename, leaves no file at the path the map holds, and moving it threw an unhandled
+   * `Abstract file not found`. So an attachment that left its path is followed through the renames recorded since this
+   * rename, and one that is nowhere to be found is skipped with a debug line.
+   *
+   * @param oldPath - The attachment's path when the rename map was filled.
+   * @param newPath - The path the rename map gave it.
+   * @returns Where the attachment is after the move, or `oldPath` when it was skipped.
+   */
   private async renameHandled(oldPath: string, newPath: string): Promise<string> {
-    newPath = getSafeRenamePath({ app: this.app, newPath, oldPathOrAbstractFile: oldPath });
-    if (oldPath === newPath) {
+    const currentOldPath = this.findAttachmentToMove(oldPath);
+    if (currentOldPath === null) {
+      getLibDebugger('RenameDeleteHandler:renameHandled')(
+        `Skipping the move of ${oldPath} -> ${newPath}: no file is at ${oldPath} any more, and no rename recorded since leads to one.`
+      );
+      return oldPath;
+    }
+
+    newPath = getSafeRenamePath({ app: this.app, newPath, oldPathOrAbstractFile: currentOldPath });
+    if (currentOldPath === newPath) {
       return newPath;
     }
-    this.handledRenames.add(oldPath, newPath);
-    newPath = await renameSafe({ app: this.app, newPath, oldPathOrAbstractFile: oldPath });
+    this.handledRenames.add(currentOldPath, newPath);
+    newPath = await renameSafe({ app: this.app, newPath, oldPathOrAbstractFile: currentOldPath });
     return newPath;
   }
 
