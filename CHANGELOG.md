@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 3.7.1
+
+This release has 3 fixes. 1 maintenance commit (tests, build, CI, refactoring, dependencies) is not listed.
+
+### Fixed
+
+- **rename:** follow or skip an attachment moved outside Obsidian mid-rename
+- Renaming an open note with no links locks it (#13)
+- **conflicts:** name `Better Markdown Links` by its new name, `Advanced Link Format`
+
 ## 3.7.0
 
 This release has 2 new features, 1 fix and 4 documentation changes. 8 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
