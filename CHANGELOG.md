@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 3.7.2
+
+This release has 1 fix. 2 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### Fixed
+
+- Locked note stays editable when Note Locker is enabled (#14)
+
 ## 3.7.1
 
 This release has 3 fixes. 1 maintenance commit (tests, build, CI, refactoring, dependencies) is not listed.
