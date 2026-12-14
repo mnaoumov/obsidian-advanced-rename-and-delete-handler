@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 3.7.3
+
+This release has 1 fix. 1 maintenance commit (tests, build, CI, refactoring, dependencies) is not listed.
+
+### Fixed
+
+- Renaming a note again during its previous rename logs ENOENT errors and breaks links to it (#15)
+
 ## 3.7.2
 
 This release has 1 fix. 2 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
