@@ -1419,7 +1419,13 @@ class RenameHandler {
         await editRenameBacklinks({
           abortSignal: this.abortSignal,
           app: this.app,
-          getNewTargetPath: (oldTargetPath) => renameMap.get(oldTargetPath) ?? oldTargetPath,
+          /*
+           * Where the target is NOW, not where this rename put it: a note renamed again while this job ran, as a plugin
+           * that renames a note while the user types does, is already past this rename's new path, and a link written to
+           * that path names no file. The later rename's job cannot repair it, because it captured the note's backlinks
+           * before this job rewrote them (issue #15).
+           */
+          getNewTargetPath: (oldTargetPath) => this.renameOriginCursor.resolve(renameMap.get(oldTargetPath) ?? oldTargetPath),
           linkUpdateProgressReporter: this.linkUpdateProgressReporter,
           pluginNoticeComponent,
           resourceLockComponent: this.resourceLockComponent,
@@ -1435,7 +1441,7 @@ class RenameHandler {
         this.abortSignal.throwIfAborted();
       }
 
-      if (!getFileOrNull({ app: this.app, pathOrFile: this.newPath })) {
+      if (!getFileOrNull({ app: this.app, pathOrFile: this.newPath }) || !await this.app.vault.adapter.exists(this.newPath)) {
         let interruptedRenames = this.interruptedRenamesMap.get(this.newPath);
         if (!interruptedRenames) {
           interruptedRenames = [];
@@ -1562,7 +1568,21 @@ class RenameHandler {
       return false;
     }
 
-    const content = await this.app.vault.read(file);
+    let content: string;
+    try {
+      content = await this.app.vault.read(file);
+    } catch (error) {
+      /*
+       * The note was renamed again on disk and the vault index has not caught up yet, which is the window between the
+       * adapter's rename and its `renamed` event. The later rename's job takes this one over as an interrupted rename,
+       * own links included, so there is nothing to do here (issue #15).
+       */
+      if (await this.app.vault.adapter.exists(this.newPath)) {
+        throw error;
+      }
+      getLibDebugger('RenameDeleteHandler:updateOwnReferences')(`Skipping the own links of ${this.newPath}: the note left that path on disk before its turn.`);
+      return false;
+    }
     this.abortSignal.throwIfAborted();
     const newContent = await editReferencesInContent({
       abortSignal: this.abortSignal,

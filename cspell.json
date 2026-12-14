@@ -20,6 +20,7 @@
     "dprint",
     "edgedriver",
     "EISDIR",
+    "ENOENT",
     "ENOTEMPTY",
     "esbuild",
     "Excalidraw",
