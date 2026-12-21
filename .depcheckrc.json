@@ -12,6 +12,7 @@
     "@commitlint/config-conventional - extended by name at runtime by @mnaoumov/typescript-dev-toolkit's commitlint-config, which does not declare it itself.",
     "better-typescript-lib - has no import anywhere by design: it supplies the @typescript/lib-* aliases that tsconfig.json's `libReplacement: true` resolves.",
     "czg - run as a CLI by scripts/commit.ts.",
+    "dprint - run as a CLI (npx dprint) by the toolkit's format scripts; declared directly only to hold it at 0.66.3 for GHSA-fxr8-mv7q-6p94 (see pinned-versions.json).",
     "eslint - configured by eslint.config.mts and run as a CLI by scripts/lint.ts.",
     "husky - installed by scripts/prepare.ts; the hooks in .husky/ are its output.",
     "nano-staged - .husky/pre-commit runs it; configured by scripts/nano-staged-config.ts."
@@ -21,6 +22,7 @@
     "@commitlint/config-conventional",
     "better-typescript-lib",
     "czg",
+    "dprint",
     "eslint",
     "husky",
     "nano-staged"
