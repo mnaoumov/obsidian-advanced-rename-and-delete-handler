@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 3.8.0
+
+This release has 1 new feature. 2 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### New
+
+- Add confirmation prompt and attachment-folder scope guard when deleting attachments with a note ([#16](https://github.com/mnaoumov/obsidian-advanced-rename-and-delete-handler/issues/16))
+
 ## 3.7.3
 
 This release has 1 fix. 1 maintenance commit (tests, build, CI, refactoring, dependencies) is not listed.
