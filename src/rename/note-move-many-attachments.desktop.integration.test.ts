@@ -255,10 +255,10 @@ afterAll(async () => {
 
 describe('Moving a note with attachments', () => {
   for (const attachmentCount of ATTACHMENT_COUNTS) {
-    it(`keeps every one of its ${attachmentCount.toString()} embeds resolving`, async () => {
-      const SRC_FOLDER = `rdh-note-move-${attachmentCount.toString()}-src`;
+    it(`keeps every one of its ${String(attachmentCount)} embeds resolving`, async () => {
+      const SRC_FOLDER = `rdh-note-move-${String(attachmentCount)}-src`;
       // Any folder other than the source would do: under the absolute format a missed rewrite then names a gone path.
-      const DST_FOLDER = `rdh-note-move-${attachmentCount.toString()}-destination-with-a-much-longer-name`;
+      const DST_FOLDER = `rdh-note-move-${String(attachmentCount)}-destination-with-a-much-longer-name`;
       const SRC_NOTE = `${SRC_FOLDER}/note.md`;
       const DST_NOTE = `${DST_FOLDER}/note.md`;
       const SRC_ATTACHMENT_FOLDER = `${SRC_FOLDER}/assets`;
@@ -411,9 +411,9 @@ describe('Moving a note with attachments', () => {
 
             const noteLines: string[] = [];
             for (let index = 0; index < count; index++) {
-              const attachmentPath = `${srcAttachmentFolder}/img-${index.toString().padStart(3, '0')}.png`;
+              const attachmentPath = `${srcAttachmentFolder}/img-${String(index).padStart(3, '0')}.png`;
               await app.vault.createBinary(attachmentPath, new ArrayBuffer(8));
-              noteLines.push(`Image ${index.toString()}: ![[${attachmentPath}]]`);
+              noteLines.push(`Image ${String(index)}: ![[${attachmentPath}]]`);
             }
 
             await app.vault.create(srcNote, `${noteLines.join('\n\n')}\n`);

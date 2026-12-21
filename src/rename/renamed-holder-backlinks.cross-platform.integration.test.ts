@@ -60,7 +60,7 @@ describe('a note renamed while the handlers of its link targets are pending', ()
       async callback({ app, lib: { addToQueue, flushQueue, useVaultConfig, waitUntil } }): Promise<HolderResult> {
         // Under the transport's ~30s per-closure cap, not at it.
         const WAIT_TIMEOUT_IN_MILLISECONDS = 8000;
-        const root = `renamed-holder-queued-${Date.now().toString()}`;
+        const root = `renamed-holder-queued-${String(Date.now())}`;
         const targetNames = ['Alpha', 'Bravo', 'Charlie', 'Delta'];
         const renamedTargetNames = ['Alpha', 'Bravo', 'Charlie'];
         const vaultConfigOverride = await useVaultConfig({ values: { newLinkFormat: 'relative' } });
@@ -130,7 +130,7 @@ describe('a note renamed while the handlers of its link targets are pending', ()
       async callback({ app, lib: { castTo, ComponentEx, flushQueue, publishPluginApi, useVaultConfig, waitUntil } }): Promise<HolderResult> {
         // Under the transport's ~30s per-closure cap, not at it.
         const WAIT_TIMEOUT_IN_MILLISECONDS = 6000;
-        const root = `renamed-holder-in-flight-${Date.now().toString()}`;
+        const root = `renamed-holder-in-flight-${String(Date.now())}`;
         const oldTargetPath = `${root}/old Alpha.md`;
         const newTargetPath = `${root}/new Alpha.md`;
         const vaultConfigOverride = await useVaultConfig({ values: { newLinkFormat: 'relative' } });

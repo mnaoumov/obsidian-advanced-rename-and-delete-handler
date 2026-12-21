@@ -66,7 +66,7 @@ describe('case-only rename', () => {
       async callback({ app, isMarkdownLink, lib: { flushQueue, useVaultConfig, waitUntil } }): Promise<CaseOnlyRenameResult> {
         // Under the transport's ~30s per-closure cap, not at it.
         const WAIT_TIMEOUT_IN_MILLISECONDS = 8000;
-        const ROOT = `case-only-folder-rename-${Date.now().toString()}`;
+        const ROOT = `case-only-folder-rename-${String(Date.now())}`;
         const OLD_FOLDER = `${ROOT}/!!files/2023 Alpha`;
         const NEW_FOLDER = `${ROOT}/!!files/2023 ALPHA`;
         const NOTE = `${ROOT}/note.md`;
@@ -147,7 +147,7 @@ describe('case-only rename', () => {
       async callback({ app, lib: { castTo, ComponentEx, flushQueue, publishPluginApi, useVaultConfig, waitUntil } }): Promise<CaseOnlyRenameResult> {
         // Under the transport's ~30s per-closure cap, not at it.
         const WAIT_TIMEOUT_IN_MILLISECONDS = 8000;
-        const ROOT = `case-only-note-rename-${Date.now().toString()}`;
+        const ROOT = `case-only-note-rename-${String(Date.now())}`;
         const OLD_NOTE = `${ROOT}/Alpha.md`;
         const NEW_NOTE = `${ROOT}/ALPHA.md`;
         const vaultConfigOverride = await useVaultConfig({ values: { newLinkFormat: 'absolute' } });

@@ -46,7 +46,7 @@ describe('Renaming a note', () => {
         const REWRITE_POLL_INTERVAL_IN_MILLISECONDS = 200;
         const CACHE_REPARSE_TIMEOUT_IN_MILLISECONDS = 4000;
 
-        const stamp = `${Date.now().toString()}-${Math.floor(performance.now()).toString()}`;
+        const stamp = `${String(Date.now())}-${String(Math.floor(performance.now()))}`;
         const folder = `rename-links-${stamp}`;
         const targetPath = `${folder}/target-${stamp}.md`;
         const renamedTargetPath = `${folder}/renamed-${stamp}.md`;

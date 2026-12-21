@@ -360,9 +360,9 @@ describe('A note edited by another plugin while it is being moved', () => {
 
           const noteLines: string[] = [];
           for (let index = 0; index < count; index++) {
-            const attachmentPath = `${srcAttachmentFolder}/img-${index.toString().padStart(3, '0')}.png`;
+            const attachmentPath = `${srcAttachmentFolder}/img-${String(index).padStart(3, '0')}.png`;
             await app.vault.createBinary(attachmentPath, new ArrayBuffer(8));
-            noteLines.push(`Image ${index.toString()}: ![[${attachmentPath}]]`);
+            noteLines.push(`Image ${String(index)}: ![[${attachmentPath}]]`);
           }
 
           await app.vault.create(srcNote, `${noteLines.join('\n\n')}\n`);

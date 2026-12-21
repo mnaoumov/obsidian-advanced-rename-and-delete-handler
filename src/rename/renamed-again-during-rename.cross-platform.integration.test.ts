@@ -44,7 +44,7 @@ describe('a note renamed again during its previous rename', () => {
         // Under the transport's ~30s per-closure cap, not at it.
         const WAIT_TIMEOUT_IN_MILLISECONDS = 2000;
         const GAPS_IN_MILLISECONDS = [2, 5, 8, 20];
-        const root = `renamed-again-${Date.now().toString()}`;
+        const root = `renamed-again-${String(Date.now())}`;
         const errors: string[] = [];
         const originalConsoleError = console.error;
         // Synchronous, so the restore cannot interleave with an await the way an assignment in the `finally` could.
@@ -62,31 +62,31 @@ describe('a note renamed again during its previous rename', () => {
           const finalPaths: string[] = [];
           const otherContents: string[] = [];
           for (const gap of GAPS_IN_MILLISECONDS) {
-            const file = await app.vault.create(`${root}/Note ${gap.toString()} A.md`, 'See [[Start here]].\n');
-            const other = await app.vault.create(`${root}/Other ${gap.toString()}.md`, `[[Note ${gap.toString()} A]]\n`);
+            const file = await app.vault.create(`${root}/Note ${String(gap)} A.md`, 'See [[Start here]].\n');
+            const other = await app.vault.create(`${root}/Other ${String(gap)}.md`, `[[Note ${String(gap)} A]]\n`);
             await waitUntil({
-              message: `the note ${gap.toString()} A has a backlink`,
+              message: `the note ${String(gap)} A has a backlink`,
               predicate: () => app.metadataCache.getBacklinksForFile(file).keys().length === 1,
               timeoutInMilliseconds: WAIT_TIMEOUT_IN_MILLISECONDS
             });
 
-            const firstRename = app.fileManager.renameFile(file, `${root}/Note ${gap.toString()} B.md`);
+            const firstRename = app.fileManager.renameFile(file, `${root}/Note ${String(gap)} B.md`);
             await new Promise<void>((resolve) => {
               window.setTimeout(resolve, gap);
             });
-            const secondRename = app.fileManager.renameFile(file, `${root}/Note ${gap.toString()} C.md`);
+            const secondRename = app.fileManager.renameFile(file, `${root}/Note ${String(gap)} C.md`);
             await Promise.allSettled([firstRename, secondRename]);
 
             await waitUntil({
-              message: `the note ${gap.toString()} reaches C`,
-              predicate: () => file.path === `${root}/Note ${gap.toString()} C.md`,
+              message: `the note ${String(gap)} reaches C`,
+              predicate: () => file.path === `${root}/Note ${String(gap)} C.md`,
               timeoutInMilliseconds: WAIT_TIMEOUT_IN_MILLISECONDS
             });
             await waitUntil({
-              message: `Other ${gap.toString()} names the final name`,
+              message: `Other ${String(gap)} names the final name`,
               predicate: async () => {
                 const content = await app.vault.adapter.read(other.path);
-                return content.includes(`Note ${gap.toString()} C`);
+                return content.includes(`Note ${String(gap)} C`);
               },
               timeoutInMilliseconds: WAIT_TIMEOUT_IN_MILLISECONDS
             }).catch(() => undefined);

@@ -42,7 +42,7 @@ describe('notes moved one after another by awaited renameFile calls', () => {
       async callback({ app, lib: { flushQueue, useVaultConfig, waitUntil } }): Promise<MoveResult> {
         // Under the transport's ~30s per-closure cap, not at it.
         const WAIT_TIMEOUT_IN_MILLISECONDS = 8000;
-        const root = `sequential-moves-${Date.now().toString()}`;
+        const root = `sequential-moves-${String(Date.now())}`;
         const files: Record<string, string> = {
           '@Bag.md': '[stadium](./Bag/stadium-bag.md)\n[storage](./Storage.md)\n',
           'aisle-nas.md': '# NAS\n',
@@ -147,7 +147,7 @@ describe('notes moved one after another by awaited renameFile calls', () => {
       async callback({ app, lib: { flushQueue, useVaultConfig, waitUntil } }): Promise<Record<string, string>> {
         // Under the transport's ~30s per-closure cap, not at it.
         const WAIT_TIMEOUT_IN_MILLISECONDS = 8000;
-        const root = `sequential-frontmatter-moves-${Date.now().toString()}`;
+        const root = `sequential-frontmatter-moves-${String(Date.now())}`;
         const files: Record<string, string> = {
           'aisle-nas.md': '# NAS\n',
           'journey-drive.md': '---\npartOf: "[aisle-nas](<./aisle-nas.md>)"\n---\n',
@@ -222,7 +222,7 @@ describe('notes moved one after another by awaited renameFile calls', () => {
       async callback({ app, lib: { flushQueue, useVaultConfig, waitUntil } }): Promise<string> {
         // Under the transport's ~30s per-closure cap, not at it.
         const WAIT_TIMEOUT_IN_MILLISECONDS = 8000;
-        const root = `sequential-image-moves-${Date.now().toString()}`;
+        const root = `sequential-image-moves-${String(Date.now())}`;
         const imageNames = ['a', 'b', 'c', 'd', 'e'];
         const vaultConfigOverride = await useVaultConfig({ values: { newLinkFormat: 'relative', useMarkdownLinks: true } });
         try {

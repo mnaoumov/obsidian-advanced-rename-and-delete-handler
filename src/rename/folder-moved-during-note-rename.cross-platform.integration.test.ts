@@ -64,7 +64,7 @@ it('moves the attachment folder of a folder note whose folder is renamed while i
     async callback({ app, lib: { castTo, ComponentEx, flushQueue, publishPluginApi, useVaultConfig, waitUntil } }): Promise<Result> {
       // Under the transport's ~30s per-closure cap, not at it.
       const WAIT_TIMEOUT_IN_MILLISECONDS = 8000;
-      const root = `folder-moved-during-note-rename-${Date.now().toString()}`;
+      const root = `folder-moved-during-note-rename-${String(Date.now())}`;
       const oldNotePath = `${root}/d/d-Index.md`;
       const renamedNotePath = `${root}/d/e-Index.md`;
       const finalNotePath = `${root}/e/e-Index.md`;

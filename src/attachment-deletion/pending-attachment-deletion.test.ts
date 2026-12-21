@@ -144,13 +144,13 @@ describe('PendingAttachmentDeletion', () => {
     await createFile('a.png');
     await createFile('b.png');
     const pendingDeletion = new PendingAttachmentDeletion((params) => Promise.resolve(params.attachmentPaths));
-    const originalTrash = app.vault.trash.bind(app.vault);
-    vi.spyOn(app.vault, 'trash').mockImplementation(async (file, system) => {
+    const originalTrashFile = app.fileManager.trashFile.bind(app.fileManager);
+    vi.spyOn(app.fileManager, 'trashFile').mockImplementation(async (file) => {
       if (file.path === 'a.png') {
         throw new Error('locked');
       }
 
-      await originalTrash(file, system);
+      await originalTrashFile(file);
     });
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 

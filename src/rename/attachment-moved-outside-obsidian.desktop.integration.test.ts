@@ -90,7 +90,7 @@ async function renameNoteWhileAnAttachmentChangesOutside(outsideChange: OutsideC
     async callback({ app, lib: { castTo, ComponentEx, flushQueue, publishPluginApi, waitUntil }, outsideChange: change }): Promise<Result> {
       // Under the transport's ~30s per-closure cap, not at it.
       const WAIT_TIMEOUT_IN_MILLISECONDS = 8000;
-      const root = `attachment-moved-outside-obsidian-${change}-${Date.now().toString()}`;
+      const root = `attachment-moved-outside-obsidian-${change}-${String(Date.now())}`;
       const oldNotePath = `${root}/old.md`;
       const newNotePath = `${root}/new.md`;
       const oldAttachmentFolderPath = `${root}/_resources/old`;

@@ -905,7 +905,7 @@ class DeleteProtectionPatchComponent extends MonkeyAroundComponent {
     }
 
     getLibDebugger('RenameDeleteHandler:deleteProtection')(
-      `Protecting ${stillUsedAttachmentPaths.length.toString()} still-referenced attachment(s) from the deletion of ${folder.path}: ${toJson(stillUsedAttachmentPaths)}`
+      `Protecting ${String(stillUsedAttachmentPaths.length)} still-referenced attachment(s) from the deletion of ${folder.path}: ${toJson(stillUsedAttachmentPaths)}`
     );
 
     this.replayedFolderPaths.add(folder.path);

@@ -78,7 +78,7 @@ describe('Renaming a canvas whose text nodes embed several attachments', () => {
         const WAIT_TIMEOUT_IN_MILLISECONDS = 8000;
         // A loaded desktop aggregate in the after-layout-ready project missed a 2 s budget for the canvas index.
         const INDEX_TIMEOUT_IN_MILLISECONDS = 5000;
-        const root = `rdh-canvas-multiple-links-${Date.now().toString()}`;
+        const root = `rdh-canvas-multiple-links-${String(Date.now())}`;
         const oldCanvasPath = `${root}/canvas.canvas`;
         const newCanvasPath = `${root}/board.canvas`;
         // Held against a late config reload, so a reload of `app.json` mid-case cannot put back what the handler reads.
