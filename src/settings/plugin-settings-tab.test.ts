@@ -31,7 +31,10 @@ import {
 
 import { PluginDependentsComponent } from '../plugin-api/plugin-dependents-component.ts';
 import { PluginSettingsTab } from './plugin-settings-tab.ts';
-import { PluginSettings } from './plugin-settings.ts';
+import {
+  AttachmentDeletionConfirmationMode,
+  PluginSettings
+} from './plugin-settings.ts';
 
 const EXPECTED_PROPERTY_NAMES = [
   'shouldHandleRenames',
@@ -47,6 +50,9 @@ const EXPECTED_PROPERTY_NAMES = [
   'shouldHandleDeletions',
   'emptyFolderBehavior',
   'shouldDeleteEmptyNoteFolders',
+  'shouldDeleteOnlyAttachmentsInAttachmentFolder',
+  'attachmentDeletionConfirmationMode',
+  'attachmentDeletionConfirmationThreshold',
   'shouldRescueSharedAttachments',
   'notePriorities',
   'rescueAttachmentUsedByMultipleNotesMode',
@@ -253,6 +259,26 @@ describe('PluginSettingsTab', () => {
     });
   });
 
+  describe('the attachment deletion threshold row', () => {
+    function thresholdRow(mode: AttachmentDeletionConfirmationMode): SettingDefinition {
+      const settings = new PluginSettings();
+      settings.attachmentDeletionConfirmationMode = mode;
+      const row = flattenRows(createTab(settings).getSettingDefinitions()).find((candidate) => candidate.name === 'Attachment deletion threshold');
+      if (!row) {
+        throw new Error('The threshold row is missing.');
+      }
+
+      return row;
+    }
+
+    // The threshold means something only in the one mode that reads it.
+    it('should be enabled only when the confirmation asks above the threshold', () => {
+      expect(castTo<() => boolean>(thresholdRow(AttachmentDeletionConfirmationMode.WhenMoreThanThreshold).disabled)()).toBe(false);
+      expect(castTo<() => boolean>(thresholdRow(AttachmentDeletionConfirmationMode.Always).disabled)()).toBe(true);
+      expect(castTo<() => boolean>(thresholdRow(AttachmentDeletionConfirmationMode.Never).disabled)()).toBe(true);
+    });
+  });
+
   it('should expose no setting the plugin does not own', () => {
     const tab = createTab();
 
@@ -296,7 +322,7 @@ function boundKeys(): unknown[] {
   return vi.mocked(PluginSettingsTabBase.prototype.bind).mock.calls.map((call) => call[0].propertyName);
 }
 
-function createMockSettingsComponent(): PluginSettingsComponentBase<PluginSettings> {
+function createMockSettingsComponent(settings = new PluginSettings()): PluginSettingsComponentBase<PluginSettings> {
   const validationMessages = Object.fromEntries(EXPECTED_PROPERTY_NAMES.map((name) => [name, '']));
   return strictProxy<PluginSettingsComponentBase<PluginSettings>>({
     defaultSettings: new PluginSettings(),
@@ -304,6 +330,7 @@ function createMockSettingsComponent(): PluginSettingsComponentBase<PluginSettin
     revalidate: vi.fn(() => Promise.resolve(validationMessages)),
     saveToFile: vi.fn(() => noopAsync()),
     setProperty: vi.fn(() => Promise.resolve('')),
+    settings,
     settingsState: {
       effectiveValues: new PluginSettings(),
       inputValues: new PluginSettings(),
@@ -322,7 +349,7 @@ function createPayload(params: PayloadParams): PluginLifecycleEventPayload {
   };
 }
 
-function createTab(): PluginSettingsTab {
+function createTab(settings = new PluginSettings()): PluginSettingsTab {
   const plugin = strictProxy<Plugin>({
     app,
     manifest: { id: PLUGIN_ID }
@@ -335,7 +362,7 @@ function createTab(): PluginSettingsTab {
       }),
     plugin,
     pluginDependentsComponent,
-    pluginSettingsComponent: createMockSettingsComponent()
+    pluginSettingsComponent: createMockSettingsComponent(settings)
   });
 }
 
@@ -426,8 +453,8 @@ function renderDependentsRow(tab: PluginSettingsTab): ButtonComponentMock[] {
  * skips a group whose `visible` predicate says no, applies the name and description, and runs each row's
  * `render` callback.
  *
- * Only the dependents group declares a predicate, and no row declares `disabled`, so the `disabled` half of
- * Obsidian's renderer is absent — it would be a branch no test can take, against a 100% coverage gate.
+ * Only the dependents group declares a `visible` predicate. The one row that declares `disabled` has its own test, so
+ * the `disabled` half of Obsidian's renderer is absent here: rendering a disabled row runs the same `render`.
  *
  * @param tab - The settings tab.
  */

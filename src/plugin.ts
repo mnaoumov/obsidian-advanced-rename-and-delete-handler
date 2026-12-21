@@ -13,9 +13,11 @@ import { RmdirGuardComponent } from '@mnaoumov/obsidian-lib/components/rmdir-gua
 import { PluginDataHandler } from '@mnaoumov/obsidian-lib/data-handler';
 import { PluginBase } from '@mnaoumov/obsidian-lib/plugin/plugin';
 import { PluginEventSourceImpl } from '@mnaoumov/obsidian-lib/plugin/plugin-event-source';
+import { normalizeOptionalProperties } from '@mnaoumov/typescript-lib/object-utils';
 
 import type { RenameDeleteHandlerSettings } from './rename-delete-handler/rename-delete-handler-component.ts';
 
+import { createAttachmentDeletionSelector } from './attachment-deletion/attachment-deletion-selector.ts';
 import { BasesReferenceUpdater } from './bases-references/bases-reference-updater.ts';
 import {
   CONSISTENT_ATTACHMENTS_AND_LINKS_DELETE_EMPTY_FOLDERS_VERSION_RANGE,
@@ -254,20 +256,26 @@ export class Plugin extends PluginBase {
         resourceLockComponent: this.resourceLockComponent,
         settingsBuilder: (): Partial<RenameDeleteHandlerSettings> => {
           const settings = pluginSettingsComponent.settings;
-          return {
+          return normalizeOptionalProperties<Partial<RenameDeleteHandlerSettings>>({
             emptyFolderBehavior: settings.emptyFolderBehavior,
             getRescuePath: async (params) => await rescuePathResolver.getRescuePath(params),
             isNote: (path: string): boolean => pluginSettingsComponent.isNoteEx(path),
             isPathIgnored: (path: string, isFolder?: boolean): boolean => settings.isPathIgnored(path, isFolder),
+            selectAttachmentsToDelete: createAttachmentDeletionSelector({
+              app: this.app,
+              mode: settings.attachmentDeletionConfirmationMode,
+              threshold: settings.attachmentDeletionConfirmationThreshold
+            }) ?? undefined,
             shouldDeleteConflictingAttachments: settings.shouldDeleteConflictingAttachments,
             shouldDeleteEmptyNoteFolders: settings.shouldDeleteEmptyNoteFolders,
+            shouldDeleteOnlyAttachmentsInAttachmentFolder: settings.shouldDeleteOnlyAttachmentsInAttachmentFolder,
             shouldHandleDeletions: settings.shouldHandleDeletions,
             shouldHandleRenames: settings.shouldHandleRenames,
             shouldRenameAttachmentFiles: settings.shouldRenameAttachmentFiles,
             shouldRenameAttachmentFolder: settings.shouldRenameAttachmentFolder,
             shouldShowLinkUpdateNotice: settings.shouldShowLinkUpdateNotice,
             shouldUpdateFileNameAliases: settings.shouldUpdateFileNameAliases
-          };
+          });
         }
       })
     );

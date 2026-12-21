@@ -3,6 +3,27 @@ import { PathSettings } from '@mnaoumov/obsidian-lib/path-settings';
 import { EmptyFolderBehavior } from '../rename-delete-handler/rename-delete-handler-component.ts';
 
 /**
+ * When deleting a note asks before it deletes the files only that note referenced (issue #16).
+ */
+export enum AttachmentDeletionConfirmationMode {
+  /**
+   * Ask every time the deletion would delete at least one file.
+   */
+  Always = 'always',
+
+  /**
+   * Never ask: delete them, as every release before this setting did.
+   */
+  Never = 'never',
+
+  /**
+   * Ask only when the deletion would delete more files than
+   * {@link PluginSettings.attachmentDeletionConfirmationThreshold}.
+   */
+  WhenMoreThanThreshold = 'whenMoreThanThreshold'
+}
+
+/**
  * What to do when several notes survive a deletion and the note-priority list names no owner among
  * them — the list is empty, nothing in it matched, or the best rank is shared.
  *
@@ -21,7 +42,23 @@ export enum RescueAttachmentUsedByMultipleNotesMode {
   Skip = 'skip'
 }
 
+const DEFAULT_ATTACHMENT_DELETION_CONFIRMATION_THRESHOLD = 10;
+
 export class PluginSettings {
+  /**
+   * When deleting a note asks before deleting the files only that note referenced.
+   *
+   * Never by default, like every behavior here, so an upgrade changes nobody's deletions. Not in the published
+   * API, since no consumer ever owned it.
+   */
+  public attachmentDeletionConfirmationMode = AttachmentDeletionConfirmationMode.Never;
+
+  /**
+   * How many files a note deletion may delete without asking, under
+   * {@link AttachmentDeletionConfirmationMode.WhenMoreThanThreshold}.
+   */
+  public attachmentDeletionConfirmationThreshold = DEFAULT_ATTACHMENT_DELETION_CONFIRMATION_THRESHOLD;
+
   /**
    * What to do with a folder a deletion or a move has left empty.
    */
@@ -59,6 +96,14 @@ export class PluginSettings {
    * `PluginSettingsComponent.onLoadRecord`).
    */
   public shouldDeleteEmptyNoteFolders = false;
+
+  /**
+   * Whether deleting a note deletes only the files it referenced that lie inside its attachment folder, leaving a
+   * script, font or standalone file elsewhere in the vault alone even when nothing else references it (issue #16).
+   *
+   * Off by default, like every behavior here. Not in the published API, since no consumer ever owned it.
+   */
+  public shouldDeleteOnlyAttachmentsInAttachmentFolder = false;
 
   /**
    * Whether deleting a note also deletes the attachments only that note referenced.

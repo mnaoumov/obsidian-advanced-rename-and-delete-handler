@@ -93,7 +93,10 @@ import { deleteIfNotUsed } from '@mnaoumov/obsidian-lib/vault-delete';
 import { filterInPlace } from '@mnaoumov/typescript-lib/array';
 import { getLibDebugger } from '@mnaoumov/typescript-lib/debug';
 import { printError } from '@mnaoumov/typescript-lib/error';
-import { noop } from '@mnaoumov/typescript-lib/function';
+import {
+  noop,
+  noopAsync
+} from '@mnaoumov/typescript-lib/function';
 import {
   normalizeOptionalProperties,
   toJson
@@ -119,6 +122,8 @@ import {
 import type { UnitFolderMove } from '../rescue/unit-folder-rescue.ts';
 import type { RenameJournalCursor } from './rename-journal.ts';
 
+import { isInsideAttachmentFolder } from '../attachment-deletion/attachment-folder-scope.ts';
+import { PendingAttachmentDeletion } from '../attachment-deletion/pending-attachment-deletion.ts';
 import { RescueDecisionScope } from '../rescue/rescue-decision-scope.ts';
 import { planUnitFolderMove } from '../rescue/unit-folder-rescue.ts';
 import { pluralize } from './pluralize.ts';
@@ -181,6 +186,15 @@ export interface RenameDeleteHandlerSettings {
   readonly isPathIgnored: (path: string, isFolder?: boolean) => boolean;
 
   /**
+   * Decides which of the files a note deletion would delete actually go, such as by asking the user.
+   *
+   * When present, the handler collects every file it would delete for the note, calls this once, deletes only
+   * the paths it returns and then cleans up the folders left empty. When absent, files are deleted as they are
+   * found.
+   */
+  readonly selectAttachmentsToDelete?: (params: SelectAttachmentsToDeleteParams) => Promise<readonly string[]>;
+
+  /**
    * Whether to delete conflicting attachments.
    */
   readonly shouldDeleteConflictingAttachments: boolean;
@@ -190,6 +204,11 @@ export interface RenameDeleteHandlerSettings {
    * the folders of the attachments the deletion removed are candidates.
    */
   readonly shouldDeleteEmptyNoteFolders: boolean;
+
+  /**
+   * Whether a deleted note's linked files are deleted only when they lie inside its attachment folder.
+   */
+  readonly shouldDeleteOnlyAttachmentsInAttachmentFolder: boolean;
 
   /**
    * Whether to handle deletions.
@@ -240,6 +259,21 @@ export interface RescueDestination {
    * moves; {@link RescueDestination.attachmentPath} still says where inside it the attachment lands.
    */
   readonly unitFolderPath: null | string;
+}
+
+/**
+ * Parameters for {@link RenameDeleteHandlerSettings.selectAttachmentsToDelete}.
+ */
+export interface SelectAttachmentsToDeleteParams {
+  /**
+   * The files the deletion would delete, in the order they were found.
+   */
+  readonly attachmentPaths: readonly string[];
+
+  /**
+   * The note whose deletion is deleting them.
+   */
+  readonly deletedNotePath: string;
 }
 
 interface BatchOperationFailure {
@@ -534,34 +568,22 @@ class DeleteHandler {
      */
     const parentFolderPaths = new Set<string>(settings.shouldDeleteEmptyNoteFolders ? [dirname(this.file.path)] : []);
 
-    if (settings.shouldHandleDeletions) {
-      const cache = this.deletedMetadataCacheMap.get(this.file.path);
-      this.deletedMetadataCacheMap.delete(this.file.path);
-      if (cache) {
-        const links = getReferences({ cache });
-
-        for (const reference of links) {
-          const attachmentFile = extractReferenceFile({ app: this.app, reference, sourcePathOrFile: this.file.path });
-          if (!attachmentFile || this.settingsManager.isNoteEx(attachmentFile.path)) {
-            continue;
-          }
-
-          parentFolderPaths.add(attachmentFile.parent?.path ?? '');
-          await deleteIfNotUsed({
-            app: this.app,
-            deletedNotePath: this.file.path,
-            pathOrFile: attachmentFile,
-            pluginNoticeComponent: this.pluginNoticeComponent,
-            /*
-             * The vault root as the walked folder, because nothing is being walked: this deletes ONE named
-             * attachment, so there is no folder whose deletion a unit-folder move could enlarge.
-             */
-            rescueStillUsedFile: this.rescueStillUsedFile.bind(this, ''),
-            shouldDeleteEmptyFolders: settings.emptyFolderBehavior !== EmptyFolderBehavior.Keep
-          });
-          this.abortSignal.throwIfAborted();
-        }
+    /*
+     * With a selector (issue #16), nothing is deleted as it is found: `deleteIfNotUsed` hands every file it would
+     * delete to this collector instead, and the selector decides at the end, in one question for the whole note.
+     */
+    const pendingDeletion = settings.shouldHandleDeletions && settings.selectAttachmentsToDelete
+      ? new PendingAttachmentDeletion(settings.selectAttachmentsToDelete)
+      : null;
+    const deleteAbstractFile = pendingDeletion
+      ? (abstractFile: TAbstractFile): Promise<void> => {
+        pendingDeletion.add(abstractFile);
+        return noopAsync();
       }
+      : undefined;
+
+    if (settings.shouldHandleDeletions) {
+      await this.deleteLinkedAttachments(settings, deleteAbstractFile, parentFolderPaths);
     }
 
     parentFolderPaths.delete('');
@@ -576,6 +598,91 @@ class DeleteHandler {
       return;
     }
 
+    const walkedFolderPath = await this.deleteOwnAttachmentFolder(settings, deleteAbstractFile);
+
+    if (!pendingDeletion) {
+      return;
+    }
+
+    await pendingDeletion.apply({
+      app: this.app,
+      deletedNotePath: this.file.path,
+      emptyFolderBehavior: settings.emptyFolderBehavior ?? EmptyFolderBehavior.Keep,
+      walkedFolderPath
+    });
+    this.abortSignal.throwIfAborted();
+  }
+
+  /**
+   * Deletes the files the deleted note referenced that nothing else references.
+   *
+   * @param settings - The handler settings.
+   * @param deleteAbstractFile - The collector of a pending deletion, or `undefined` to delete as files are found.
+   * @param parentFolderPaths - Collects the folders the deleted files sat in, for the empty-folder cleanup.
+   * @returns A {@link Promise} that resolves when every referenced file was considered.
+   */
+  private async deleteLinkedAttachments(
+    settings: Partial<RenameDeleteHandlerSettings>,
+    deleteAbstractFile: ((abstractFile: TAbstractFile) => Promise<void>) | undefined,
+    parentFolderPaths: Set<string>
+  ): Promise<void> {
+    const cache = this.deletedMetadataCacheMap.get(this.file.path);
+    this.deletedMetadataCacheMap.delete(this.file.path);
+    if (!cache) {
+      return;
+    }
+
+    const links = getReferences({ cache });
+    const scopeFolderPath = settings.shouldDeleteOnlyAttachmentsInAttachmentFolder
+      ? await getAttachmentFolderPath({
+        app: this.app,
+        context: AttachmentPathContext.DeleteNote,
+        notePathOrFile: this.file.path
+      })
+      : null;
+
+    for (const reference of links) {
+      const attachmentFile = extractReferenceFile({ app: this.app, reference, sourcePathOrFile: this.file.path });
+      if (!attachmentFile || this.settingsManager.isNoteEx(attachmentFile.path)) {
+        continue;
+      }
+
+      if (scopeFolderPath !== null && !isInsideAttachmentFolder(attachmentFile.path, scopeFolderPath)) {
+        getLibDebugger('RenameDeleteHandler:handleDelete')(
+          `Keeping ${attachmentFile.path}: it lies outside the attachment folder ${scopeFolderPath} of ${this.file.path}.`
+        );
+        continue;
+      }
+
+      parentFolderPaths.add(attachmentFile.parent?.path ?? '');
+      await deleteIfNotUsed(normalizeOptionalProperties<Parameters<typeof deleteIfNotUsed>[0]>({
+        app: this.app,
+        deleteAbstractFile,
+        deletedNotePath: this.file.path,
+        pathOrFile: attachmentFile,
+        pluginNoticeComponent: this.pluginNoticeComponent,
+        /*
+         * The vault root as the walked folder, because nothing is being walked: this deletes ONE named
+         * attachment, so there is no folder whose deletion a unit-folder move could enlarge.
+         */
+        rescueStillUsedFile: this.rescueStillUsedFile.bind(this, ''),
+        shouldDeleteEmptyFolders: settings.emptyFolderBehavior !== EmptyFolderBehavior.Keep
+      }));
+      this.abortSignal.throwIfAborted();
+    }
+  }
+
+  /**
+   * Walks the deleted note's own attachment folder, deleting what nothing else references.
+   *
+   * @param settings - The handler settings.
+   * @param deleteAbstractFile - The collector of a pending deletion, or `undefined` to delete as files are found.
+   * @returns A {@link Promise} that resolves to the folder walked, or `null` when the note has no folder of its own.
+   */
+  private async deleteOwnAttachmentFolder(
+    settings: Partial<RenameDeleteHandlerSettings>,
+    deleteAbstractFile: ((abstractFile: TAbstractFile) => Promise<void>) | undefined
+  ): Promise<null | string> {
     const attachmentFolderPath = await getAttachmentFolderPath({
       app: this.app,
       context: AttachmentPathContext.DeleteNote,
@@ -590,7 +697,7 @@ class DeleteHandler {
         path: this.file.path
       })
     ) {
-      return;
+      return null;
     }
 
     this.abortSignal.throwIfAborted();
@@ -608,15 +715,17 @@ class DeleteHandler {
     });
     this.abortSignal.throwIfAborted();
 
-    await deleteIfNotUsed({
+    await deleteIfNotUsed(normalizeOptionalProperties<Parameters<typeof deleteIfNotUsed>[0]>({
       app: this.app,
+      deleteAbstractFile,
       deletedNotePath: this.file.path,
       pathOrFile: attachmentFolder,
       pluginNoticeComponent: this.pluginNoticeComponent,
       rescueStillUsedFile: this.rescueStillUsedFile.bind(this, attachmentFolder.path),
       shouldDeleteEmptyFolders: settings.emptyFolderBehavior !== EmptyFolderBehavior.Keep
-    });
+    }));
     this.abortSignal.throwIfAborted();
+    return attachmentFolder.path;
   }
 
   private rescueStillUsedFile(rootFolderPath: string, rescueParams: RescueStillUsedFileParams): Promise<boolean> {
