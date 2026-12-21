@@ -9,7 +9,10 @@ import type { PluginDependentsComponent } from '../plugin-api/plugin-dependents-
 import type { PluginSettings } from './plugin-settings.ts';
 
 import { EmptyFolderBehavior } from '../rename-delete-handler/rename-delete-handler-component.ts';
-import { RescueAttachmentUsedByMultipleNotesMode } from './plugin-settings.ts';
+import {
+  AttachmentDeletionConfirmationMode,
+  RescueAttachmentUsedByMultipleNotesMode
+} from './plugin-settings.ts';
 
 interface PluginSettingsTabConstructorParams extends PluginSettingsTabBaseConstructorParams<PluginSettings> {
   /**
@@ -315,6 +318,60 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
                 this.bind({
                   propertyName: 'shouldDeleteEmptyNoteFolders',
                   valueComponent: toggle
+                });
+              });
+            }
+          }),
+          this.settingEx({
+            desc: createFragment((f) => {
+              f.appendText('Whether deleting a note deletes only the files it referenced that lie inside its attachment folder.');
+              f.createEl('br');
+              f.appendText('When enabled, a script, font, drawing library or other standalone file elsewhere in the vault stays, even when the deleted note was the only one referencing it. When the attachment folder is the vault root, only the files directly in the root count.');
+            }),
+            name: 'Should delete only attachments in the attachment folder',
+            render: (setting) => {
+              setting.addToggle((toggle) => {
+                this.bind({
+                  propertyName: 'shouldDeleteOnlyAttachmentsInAttachmentFolder',
+                  valueComponent: toggle
+                });
+              });
+            }
+          }),
+          this.settingEx({
+            desc: createFragment((f) => {
+              f.appendText('Whether deleting a note asks before it deletes the files only that note referenced.');
+              f.createEl('br');
+              f.appendText('Always asks whenever at least one file would be deleted. When more than the threshold asks only when the deletion would delete more files than the threshold below. Never deletes them without asking.');
+              f.createEl('br');
+              f.appendText('The dialog lists every file with a toggle, so you can keep any of them. Keep all, or closing the dialog, deletes none.');
+            }),
+            name: 'Ask before deleting attachments',
+            render: (setting) => {
+              setting.addDropdown((dropdown) => {
+                dropdown.addOptions({
+                  /* eslint-disable perfectionist/sort-objects -- Need to keep enum order. */
+                  [AttachmentDeletionConfirmationMode.Never]: 'Never',
+                  [AttachmentDeletionConfirmationMode.WhenMoreThanThreshold]: 'When more than the threshold',
+                  [AttachmentDeletionConfirmationMode.Always]: 'Always'
+                  /* eslint-enable perfectionist/sort-objects -- Need to keep enum order. */
+                });
+                this.bind({
+                  propertyName: 'attachmentDeletionConfirmationMode',
+                  valueComponent: dropdown
+                });
+              });
+            }
+          }),
+          this.settingEx({
+            desc: 'How many files deleting a note may delete without asking, when the row above asks only above the threshold.',
+            disabled: () => this.pluginSettingsComponent.settings.attachmentDeletionConfirmationMode !== AttachmentDeletionConfirmationMode.WhenMoreThanThreshold,
+            name: 'Attachment deletion threshold',
+            render: (setting) => {
+              setting.addNumber((numberComponent) => {
+                this.bind({
+                  propertyName: 'attachmentDeletionConfirmationThreshold',
+                  valueComponent: numberComponent
                 });
               });
             }

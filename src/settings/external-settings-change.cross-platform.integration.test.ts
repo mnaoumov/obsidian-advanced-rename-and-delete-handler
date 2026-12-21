@@ -35,6 +35,9 @@ import {
 const PLUGIN_ID = 'advanced-rename-and-delete-handler';
 
 const REPORTED_DATA = {
+  // Added in issue #16, after the report.
+  attachmentDeletionConfirmationMode: 'never',
+  attachmentDeletionConfirmationThreshold: 10,
   emptyFolderBehavior: 'DeleteWithEmptyParents',
   excludePaths: [String.raw`/consistency-report\.md$/`],
   includePaths: [],
@@ -42,6 +45,8 @@ const REPORTED_DATA = {
   rescueAttachmentUsedByMultipleNotesMode: 'prompt',
   shouldDeleteConflictingAttachments: false,
   shouldDeleteEmptyNoteFolders: true,
+  // Added in issue #16, after the report.
+  shouldDeleteOnlyAttachmentsInAttachmentFolder: false,
   shouldHandleDeletions: false,
   shouldHandleRenames: true,
   shouldRenameAttachmentFiles: false,

@@ -30,12 +30,15 @@ const HTML_REWRITE_WAIT_IN_MILLISECONDS = 1500;
 const EMPTY_FOLDER_PATHS = ['Leftovers', 'Leftovers/Deeper'];
 
 interface DemoSettingsPatch {
+  readonly attachmentDeletionConfirmationMode?: string;
+  readonly attachmentDeletionConfirmationThreshold?: number;
   readonly emptyFolderBehavior?: string;
   readonly excludePaths?: string[];
   readonly notePriorities?: string[];
   readonly rescueAttachmentUsedByMultipleNotesMode?: string;
   readonly shouldDeleteConflictingAttachments?: boolean;
   readonly shouldDeleteEmptyNoteFolders?: boolean;
+  readonly shouldDeleteOnlyAttachmentsInAttachmentFolder?: boolean;
   readonly shouldHandleDeletions?: boolean;
   readonly shouldHandleRenames?: boolean;
   readonly shouldRenameAttachmentFiles?: boolean;

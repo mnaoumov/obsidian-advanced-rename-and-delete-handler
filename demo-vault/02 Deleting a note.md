@@ -25,6 +25,59 @@ await require('/demoSetup.ts').changeSettings(app, { shouldHandleDeletions: fals
 
 Manual equivalent: toggle **Should handle deletions** in the plugin's settings.
 
+### Only what lives in the attachment folder
+
+A note can link to files that are not really its attachments: an index or report note that lists scripts, fonts, icons or drawing libraries, each linked from nowhere else. With the option above on, deleting that note deletes them all.
+
+- `shouldDeleteOnlyAttachmentsInAttachmentFolder`
+  - Off — the default — deletes every file only the note referenced, wherever it lives. On deletes only those inside the note's attachment folder, and leaves a file elsewhere in the vault alone. When the attachment folder is the vault root, only the files directly in the root count.
+
+```code-button
+---
+caption: Delete only files in the attachment folder
+---
+await require('/demoSetup.ts').changeSettings(app, { shouldDeleteOnlyAttachmentsInAttachmentFolder: true });
+```
+
+```code-button
+---
+caption: Delete linked files wherever they live (the default)
+---
+await require('/demoSetup.ts').changeSettings(app, { shouldDeleteOnlyAttachmentsInAttachmentFolder: false });
+```
+
+Manual equivalent: toggle **Should delete only attachments in the attachment folder** in the plugin's settings.
+
+### Asking first
+
+The deletion can also stop and ask. A dialog lists every file it would delete, with a toggle beside each, so you can keep any of them. **Keep all**, or closing the dialog, deletes none.
+
+- `attachmentDeletionConfirmationMode`
+  - `Never` — the default — deletes without asking. `Always` asks whenever at least one file would be deleted. `When more than the threshold` asks only when more files than `attachmentDeletionConfirmationThreshold` (10 by default) would be deleted.
+
+```code-button
+---
+caption: Ask before deleting attachments
+---
+await require('/demoSetup.ts').changeSettings(app, { attachmentDeletionConfirmationMode: 'always' });
+```
+
+```code-button
+---
+caption: Ask only when more than 10 files would go
+---
+await require('/demoSetup.ts').changeSettings(app, { attachmentDeletionConfirmationMode: 'whenMoreThanThreshold', attachmentDeletionConfirmationThreshold: 10 });
+```
+
+```code-button
+---
+caption: Never ask (the default)
+---
+await require('/demoSetup.ts').changeSettings(app, { attachmentDeletionConfirmationMode: 'never' });
+```
+
+Manual equivalent: pick **Ask before deleting attachments** and **Attachment deletion threshold** in the plugin's settings.
+
 ## The folder left empty
 
 Deleting the last file in a folder leaves the folder sitting there. What should happen to it is a matter of taste, so it is a choice rather than a toggle.
