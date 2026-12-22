@@ -14,7 +14,7 @@ This release has 1 fix. 1 maintenance commit (tests, build, CI, refactoring, dep
 
 ### Fixed
 
-- Renaming a note again during its previous rename logs ENOENT errors and breaks links to it (#15)
+- Renaming a note again during its previous rename logs ENOENT errors and breaks links to it ([#15](https://github.com/mnaoumov/obsidian-advanced-rename-and-delete-handler/issues/15))
 
 ## 3.7.2
 
@@ -22,7 +22,7 @@ This release has 1 fix. 2 maintenance commits (tests, build, CI, refactoring, de
 
 ### Fixed
 
-- Locked note stays editable when Note Locker is enabled (#14)
+- Locked note stays editable when Note Locker is enabled ([#14](https://github.com/mnaoumov/obsidian-advanced-rename-and-delete-handler/issues/14))
 
 ## 3.7.1
 
@@ -31,7 +31,7 @@ This release has 3 fixes. 1 maintenance commit (tests, build, CI, refactoring, d
 ### Fixed
 
 - **rename:** follow or skip an attachment moved outside Obsidian mid-rename
-- Renaming an open note with no links locks it (#13)
+- Renaming an open note with no links locks it ([#13](https://github.com/mnaoumov/obsidian-advanced-rename-and-delete-handler/issues/13))
 - **conflicts:** name `Better Markdown Links` by its new name, `Advanced Link Format`
 
 ## 3.7.0
@@ -175,7 +175,7 @@ This release has 1 new feature and 1 documentation change. 3 maintenance commits
 
 ### New
 
-- \[FR\] Setting to turn off the "Updated N links in M files." notice (#8)
+- \[FR\] Setting to turn off the "Updated N links in M files." notice ([#8](https://github.com/mnaoumov/obsidian-advanced-rename-and-delete-handler/issues/8))
 
 ### Documentation
 
