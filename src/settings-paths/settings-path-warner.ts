@@ -15,7 +15,12 @@
  */
 
 import type { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/plugin-notice-component';
-import type { App } from 'obsidian';
+import type {
+  App,
+  TFile
+} from 'obsidian';
+
+import { retryOnFileSystemTimeout } from '@mnaoumov/obsidian-lib/file-system-timeout';
 
 import type { PluginSettingsComponent } from '../settings/plugin-settings-component.ts';
 import type { RenamedPathHit } from './find-renamed-paths.ts';
@@ -60,20 +65,21 @@ export class SettingsPathWarner {
    * `shouldWarnAboutPathsInSettings` is on.
    *
    * @param renames - The batch, old path to new path, files and folders.
+   * @returns No file to come back to: the search changes none.
    */
-  public async handleRenames(renames: ReadonlyMap<string, string>): Promise<void> {
+  public async handleRenames(renames: ReadonlyMap<string, string>): Promise<readonly TFile[]> {
     if (!this.pluginSettingsComponent.settings.shouldWarnAboutPathsInSettings || renames.size === 0) {
-      return;
+      return [];
     }
 
     const hits: SettingsFileHit[] = [];
-    for (const { ownerName, path } of await this.getSettingsFiles()) {
+    for (const { ownerName, path } of await this.getSettingsFilesPatiently()) {
       const data = await this.readJson(path);
       hits.push(...findRenamedPaths(data, renames).map((hit) => ({ ...hit, ownerName })));
     }
 
     if (hits.length === 0) {
-      return;
+      return [];
     }
 
     this.pluginNoticeComponent.showNotice(createFragment((f) => {
@@ -90,6 +96,7 @@ export class SettingsPathWarner {
       f.createEl('br');
       f.appendText(`…and ${String(hits.length - MAX_LISTED_HITS)} more.`);
     }));
+    return [];
   }
 
   private async getSettingsFiles(): Promise<SettingsFile[]> {
@@ -125,9 +132,20 @@ export class SettingsPathWarner {
     return settingsFiles;
   }
 
+  private async getSettingsFilesPatiently(): Promise<SettingsFile[]> {
+    return await retryOnFileSystemTimeout({
+      operationFunction: () => this.getSettingsFiles(),
+      operationName: 'List the settings files'
+    });
+  }
+
   private async readJson(path: string): Promise<unknown> {
     try {
-      return JSON.parse(await this.app.vault.adapter.read(path));
+      const json = await retryOnFileSystemTimeout({
+        operationFunction: () => this.app.vault.adapter.read(path),
+        operationName: `Read ${path}`
+      });
+      return JSON.parse(json);
     } catch {
       // A file that is half-written or not JSON at all holds no setting this can read.
       return null;

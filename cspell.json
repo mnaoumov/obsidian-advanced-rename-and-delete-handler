@@ -17,6 +17,7 @@
     "Behaviour",
     "commitlint",
     "contenteditable",
+    "domutils",
     "dprint",
     "edgedriver",
     "EISDIR",
@@ -60,6 +61,9 @@
     "Wikilink",
     "wikilinks",
     "Wikilinks"
+  ],
+  "ignoreRegExpList": [
+    "/GHSA(-[0-9a-z]{4}){3}/g"
   ],
   "ignoreWords": [],
   "import": [],

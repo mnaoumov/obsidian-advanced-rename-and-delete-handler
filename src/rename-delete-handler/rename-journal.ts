@@ -32,6 +32,13 @@ export interface RenameJournalCursor {
   readonly dispose: () => void;
 
   /**
+   * Takes another cursor at this one's point, for work that outlives the job this cursor belongs to.
+   *
+   * @returns The new cursor, which has to be disposed of on its own.
+   */
+  readonly fork: () => RenameJournalCursor;
+
+  /**
    * Follows a path through the renames recorded since the cursor was taken or last advanced.
    *
    * @param path - A path a file had at the cursor's point.
@@ -92,8 +99,26 @@ export class RenameJournal {
    * @returns The cursor.
    */
   public openCursor(): RenameJournalCursor {
+    return this.openCursorAt(this.lastSequence);
+  }
+
+  /**
+   * Writes a rename down, if some job still holds a cursor that could need it.
+   *
+   * @param oldPath - The path the file had.
+   * @param newPath - The path it has now.
+   */
+  public record(oldPath: string, newPath: string): void {
+    if (this.openCursorSequences.size === 0 || oldPath === newPath) {
+      return;
+    }
+    this.lastSequence++;
+    this.entries.push({ newPath, oldPath, sequence: this.lastSequence });
+  }
+
+  private openCursorAt(initialSequence: number): RenameJournalCursor {
     const identity = {};
-    let sequence = this.lastSequence;
+    let sequence = initialSequence;
     let isDisposed = false;
     this.openCursorSequences.set(identity, sequence);
     return {
@@ -113,6 +138,7 @@ export class RenameJournal {
         this.openCursorSequences.delete(identity);
         this.prune();
       },
+      fork: (): RenameJournalCursor => this.openCursorAt(sequence),
       resolve: (path: string): string => this.resolveFrom(path, sequence),
       resolveKeys: <T>(map: ReadonlyMap<string, T>, merge: (existing: T, added: T) => void): Map<string, T> => {
         const resolved = new Map<string, T>();
@@ -129,20 +155,6 @@ export class RenameJournal {
       },
       resolveVacatedPath: (path: string): string => this.resolveVacatedPathFrom(path, sequence)
     };
-  }
-
-  /**
-   * Writes a rename down, if some job still holds a cursor that could need it.
-   *
-   * @param oldPath - The path the file had.
-   * @param newPath - The path it has now.
-   */
-  public record(oldPath: string, newPath: string): void {
-    if (this.openCursorSequences.size === 0 || oldPath === newPath) {
-      return;
-    }
-    this.lastSequence++;
-    this.entries.push({ newPath, oldPath, sequence: this.lastSequence });
   }
 
   private prune(): void {

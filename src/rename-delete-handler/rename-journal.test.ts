@@ -52,6 +52,18 @@ describe('RenameJournal', () => {
     expect(newer.resolve('b.md')).toBe('c.md');
   });
 
+  it('should keep a forked cursor at its point after the first one is disposed of', () => {
+    const journal = new RenameJournal();
+    const cursor = journal.openCursor();
+    journal.record('a.md', 'b.md');
+    const forked = cursor.fork();
+    cursor.dispose();
+    journal.record('b.md', 'c.md');
+    expect(forked.resolve('a.md')).toBe('c.md');
+    forked.dispose();
+    expect(journal.size).toBe(0);
+  });
+
   it('should follow only later renames after advance', () => {
     const journal = new RenameJournal();
     const cursor = journal.openCursor();

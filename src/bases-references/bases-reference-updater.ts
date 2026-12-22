@@ -24,6 +24,7 @@ import type {
 } from './base-expression-rewriter.ts';
 
 import { pluralize } from '../rename-delete-handler/pluralize.ts';
+import { updateFiles } from '../rename/update-files.ts';
 import {
   hasBaseFenceOpener,
   rewriteBaseDocument,
@@ -60,11 +61,13 @@ export class BasesReferenceUpdater {
    * Rewrites what the batch broke, when `shouldUpdateBasesReferences` is on.
    *
    * @param renames - The batch, old path to new path, files and folders.
+   * @param files - The files to look at, when an earlier run timed out on them. Every file of the vault by default.
+   * @returns The files the vault was too busy for.
    */
-  public async handleRenames(renames: ReadonlyMap<string, string>): Promise<void> {
+  public async handleRenames(renames: ReadonlyMap<string, string>, files?: readonly TFile[]): Promise<readonly TFile[]> {
     const settings = this.pluginSettingsComponent.settings;
     if (!settings.shouldUpdateBasesReferences) {
-      return;
+      return [];
     }
 
     for (const oldPath of renames.keys()) {
@@ -83,9 +86,9 @@ export class BasesReferenceUpdater {
     let rewrittenFileCount = 0;
     let skippedCount = 0;
 
-    for (const file of this.app.vault.getFiles()) {
+    const timedOutFiles = await updateFiles(files ?? this.app.vault.getFiles(), async (file) => {
       if (settings.isPathIgnored(file.path)) {
-        continue;
+        return;
       }
 
       let rewrite: (content: string, context: BaseRenameContext) => BaseRewriteResult;
@@ -94,14 +97,14 @@ export class BasesReferenceUpdater {
       } else if (file.extension === 'md' && await this.hasBaseFenceOpener(file)) {
         rewrite = rewriteMarkdownBases;
       } else {
-        continue;
+        return;
       }
 
       // A dry run on the cached text first, so a file the batch leaves alone is never written.
       const dryRun = rewrite(await this.app.vault.cachedRead(file), context);
-      skippedCount += dryRun.skippedCount;
       if (dryRun.rewrittenCount === 0) {
-        continue;
+        skippedCount += dryRun.skippedCount;
+        return;
       }
 
       let fileRewrittenCount = 0;
@@ -111,13 +114,14 @@ export class BasesReferenceUpdater {
         return result.text;
       });
 
+      skippedCount += dryRun.skippedCount;
       if (!(fileRewrittenCount > 0)) {
-        continue;
+        return;
       }
 
       rewrittenCount += fileRewrittenCount;
       rewrittenFileCount++;
-    }
+    });
 
     const messages: string[] = [];
     if (rewrittenCount > 0 && settings.shouldShowLinkUpdateNotice) {
@@ -133,6 +137,8 @@ export class BasesReferenceUpdater {
     if (messages.length > 0) {
       this.pluginNoticeComponent.showNotice(messages.join('\n'));
     }
+
+    return timedOutFiles;
   }
 
   private async hasBaseFenceOpener(note: TFile): Promise<boolean> {

@@ -18,6 +18,7 @@ import type {
 import type { PluginSettingsComponent } from '../settings/plugin-settings-component.ts';
 
 import { pluralize } from '../rename-delete-handler/pluralize.ts';
+import { updateFiles } from '../rename/update-files.ts';
 import {
   listFrontmatterStrings,
   rewriteFrontmatterPaths
@@ -51,11 +52,13 @@ export class FrontmatterPathUpdater {
    * Rewrites what the batch broke, when `shouldUpdateFrontmatterPaths` is on.
    *
    * @param renames - The batch, old path to new path, files and folders.
+   * @param files - The files to look at, when an earlier run timed out on them. Every file of the vault by default.
+   * @returns The files the vault was too busy for.
    */
-  public async handleRenames(renames: ReadonlyMap<string, string>): Promise<void> {
+  public async handleRenames(renames: ReadonlyMap<string, string>, files?: readonly TFile[]): Promise<readonly TFile[]> {
     const settings = this.pluginSettingsComponent.settings;
     if (!settings.shouldUpdateFrontmatterPaths) {
-      return;
+      return [];
     }
 
     for (const oldPath of renames.keys()) {
@@ -66,20 +69,20 @@ export class FrontmatterPathUpdater {
     // likely to be a word.
     const fileRenames = new Map([...renames].filter(([oldPath, newPath]) => oldPath !== newPath && this.app.vault.getFileByPath(newPath) !== null));
     if (fileRenames.size === 0) {
-      return;
+      return [];
     }
 
     let rewrittenCount = 0;
     let rewrittenFileCount = 0;
 
-    for (const note of this.app.vault.getMarkdownFiles()) {
+    const timedOutFiles = await updateFiles(files ?? this.app.vault.getMarkdownFiles(), async (note) => {
       if (settings.isPathIgnored(note.path)) {
-        continue;
+        return;
       }
 
       const values = await this.getFrontmatterStrings(note);
       if ([...fileRenames.keys()].every((oldPath) => !values.has(oldPath))) {
-        continue;
+        return;
       }
 
       let noteRewrittenCount = 0;
@@ -90,16 +93,18 @@ export class FrontmatterPathUpdater {
       });
 
       if (!(noteRewrittenCount > 0)) {
-        continue;
+        return;
       }
 
       rewrittenCount += noteRewrittenCount;
       rewrittenFileCount++;
-    }
+    });
 
     if (rewrittenCount > 0 && settings.shouldShowLinkUpdateNotice) {
       this.pluginNoticeComponent.showNotice(`Updated ${pluralize(rewrittenCount, 'path')} in the properties of ${pluralize(rewrittenFileCount, 'note')}.`);
     }
+
+    return timedOutFiles;
   }
 
   private async getFrontmatterStrings(note: TFile): Promise<ReadonlySet<string>> {
