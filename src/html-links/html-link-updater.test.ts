@@ -1,6 +1,7 @@
 import type { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/plugin-notice-component';
 import type { App as AppOriginal } from 'obsidian';
 
+import { FILE_SYSTEM_TIMEOUT_MESSAGE } from '@mnaoumov/obsidian-lib/file-system-timeout';
 import { castTo } from '@mnaoumov/typescript-lib/object-utils';
 import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
 import { App } from 'obsidian-test-mocks/obsidian';
@@ -86,6 +87,34 @@ describe('HtmlLinkUpdater', () => {
     expect(await read('note.md')).toBe('<img src="b.png"> <img src="./b.png">');
     expect(process.mock.calls.map(([file]) => file.path)).toEqual(['note.md']);
     expect(showNotice).toHaveBeenCalledWith('Updated 2 HTML links in 1 file.');
+  });
+
+  it('should hand back a note the busy vault timed out on, and update it alone when asked to', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const updater = createUpdater({ 'a.png': '', 'note.md': '<img src="a.png">', 'other.md': '<img src="a.png">' });
+    const note = ensureNonNullable(app.vault.getFileByPath('note.md'));
+    await app.vault.rename(ensureNonNullable(app.vault.getAbstractFileByPath('a.png')), 'b.png');
+    const cachedRead = app.vault.cachedRead.bind(app.vault);
+    const cachedReadSpy = vi.spyOn(app.vault, 'cachedRead').mockImplementation(async (file) => {
+      if (file === note) {
+        throw new Error(FILE_SYSTEM_TIMEOUT_MESSAGE);
+      }
+      return await cachedRead(file);
+    });
+    const renames = new Map([['a.png', 'b.png']]);
+
+    const promise = updater.handleRenames(renames);
+    await vi.runAllTimersAsync();
+    const timedOutFiles = await promise;
+    vi.useRealTimers();
+    cachedReadSpy.mockRestore();
+
+    expect(timedOutFiles).toEqual([note]);
+    expect(await read('other.md')).toBe('<img src="b.png">');
+    expect(await updater.handleRenames(renames, timedOutFiles)).toEqual([]);
+    expect(await read('note.md')).toBe('<img src="b.png">');
+    vi.restoreAllMocks();
   });
 
   it('should match a moved note by its name without .md', async () => {

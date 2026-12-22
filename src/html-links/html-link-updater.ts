@@ -23,6 +23,7 @@ import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
 import type { PluginSettingsComponent } from '../settings/plugin-settings-component.ts';
 
 import { pluralize } from '../rename-delete-handler/pluralize.ts';
+import { updateFiles } from '../rename/update-files.ts';
 import {
   findHtmlPathReferences,
   splitHtmlPath
@@ -57,16 +58,18 @@ export class HtmlLinkUpdater {
    * Rewrites what the batch broke, when `shouldUpdateHtmlLinks` is on.
    *
    * @param renames - The batch, old path to new path, files and folders.
+   * @param files - The files to look at, when an earlier run timed out on them. Every file of the vault by default.
+   * @returns The files the vault was too busy for.
    */
-  public async handleRenames(renames: ReadonlyMap<string, string>): Promise<void> {
+  public async handleRenames(renames: ReadonlyMap<string, string>, files?: readonly TFile[]): Promise<readonly TFile[]> {
     const settings = this.pluginSettingsComponent.settings;
     if (!settings.shouldUpdateHtmlLinks) {
-      return;
+      return [];
     }
 
     const fileRenames = new Map([...renames].filter(([, newPath]) => this.app.vault.getFileByPath(newPath) !== null));
     if (fileRenames.size === 0) {
-      return;
+      return [];
     }
 
     const movedNames = new Set<string>();
@@ -83,15 +86,15 @@ export class HtmlLinkUpdater {
     let rewrittenCount = 0;
     let rewrittenFileCount = 0;
 
-    for (const note of this.app.vault.getMarkdownFiles()) {
+    const timedOutFiles = await updateFiles(files ?? this.app.vault.getMarkdownFiles(), async (note) => {
       if (settings.isPathIgnored(note.path)) {
-        continue;
+        return;
       }
 
       const lastSegments = await this.getLastSegments(note);
       const oldNotePath = oldPathsByNewPath.get(note.path);
       if (oldNotePath === undefined && [...lastSegments].every((segment) => !movedNames.has(segment))) {
-        continue;
+        return;
       }
 
       let noteRewrittenCount = 0;
@@ -110,16 +113,18 @@ export class HtmlLinkUpdater {
       });
 
       if (!(noteRewrittenCount > 0)) {
-        continue;
+        return;
       }
 
       rewrittenCount += noteRewrittenCount;
       rewrittenFileCount++;
-    }
+    });
 
     if (rewrittenCount > 0 && settings.shouldShowLinkUpdateNotice) {
       this.pluginNoticeComponent.showNotice(`Updated ${pluralize(rewrittenCount, 'HTML link')} in ${pluralize(rewrittenFileCount, 'file')}.`);
     }
+
+    return timedOutFiles;
   }
 
   private async getLastSegments(note: TFile): Promise<ReadonlySet<string>> {

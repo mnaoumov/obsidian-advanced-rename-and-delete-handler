@@ -54,6 +54,11 @@ import {
   isNote
 } from '@mnaoumov/obsidian-lib/file-system';
 import {
+  FILE_SYSTEM_TIMEOUT_MESSAGE,
+  isFileSystemTimeoutError,
+  retryOnFileSystemTimeout
+} from '@mnaoumov/obsidian-lib/file-system-timeout';
+import {
   buildBacklinksSnapshot,
   editBacklinksSnapshot,
   editReferences,
@@ -120,6 +125,7 @@ import {
 } from 'obsidian';
 
 import type { UnitFolderMove } from '../rescue/unit-folder-rescue.ts';
+import type { PostponedLinkUpdate } from './postponed-link-updates-component.ts';
 import type { RenameJournalCursor } from './rename-journal.ts';
 
 import { isInsideAttachmentFolder } from '../attachment-deletion/attachment-folder-scope.ts';
@@ -127,6 +133,7 @@ import { PendingAttachmentDeletion } from '../attachment-deletion/pending-attach
 import { RescueDecisionScope } from '../rescue/rescue-decision-scope.ts';
 import { planUnitFolderMove } from '../rescue/unit-folder-rescue.ts';
 import { pluralize } from './pluralize.ts';
+import { PostponedLinkUpdatesComponent } from './postponed-link-updates-component.ts';
 import {
   mergeMissingEntries,
   RenameJournal
@@ -306,6 +313,11 @@ interface DidRescueStillUsedAttachmentParams {
   readonly settingsManager: SettingsManager;
 }
 
+interface EditRenameBacklinksOrPostponeParams extends EditRenameBacklinksParams {
+  readonly postponedLinkUpdatesComponent: PostponedLinkUpdatesComponent;
+  readonly renameJournal: RenameJournal;
+}
+
 interface EditRenameBacklinksParams {
   readonly abortSignal: AbortSignal;
   readonly app: App;
@@ -366,6 +378,13 @@ interface RenameDeleteHandlerComponentConstructorParams {
   readonly settingsBuilder: (this: void) => Partial<RenameDeleteHandlerSettings>;
 }
 
+interface RenameDeleteHandlerComponentRewriteMovedReferencesParams {
+  readonly getNewTargetPath: (oldTargetPath: string) => string;
+  readonly getOldTargetPath: (reference: Reference) => null | string;
+  readonly newSourcePath: string;
+  readonly oldSourcePath: string;
+}
+
 interface RenameHandlerConstructorParams {
   readonly abortSignal: AbortSignal;
   readonly app: App;
@@ -379,6 +398,8 @@ interface RenameHandlerConstructorParams {
   readonly oldPath: string;
   readonly oldPathBacklinksMap: Map<string, Reference[]>;
   readonly pluginNoticeComponent: PluginNoticeComponent;
+  readonly postponedLinkUpdatesComponent: PostponedLinkUpdatesComponent;
+  readonly renameJournal: RenameJournal;
   readonly renameJournalCursor: RenameJournalCursor;
   readonly renameOriginCursor: RenameJournalCursor;
   readonly resourceLockComponent: null | ResourceLockComponent;
@@ -420,6 +441,20 @@ interface RescueStillUsedUnitFoldersParams {
   readonly rootFolder: TFolder;
   readonly settingsManager: SettingsManager;
   readonly shouldProtectIfStillUsed?: (this: void, file: TFile) => boolean;
+}
+
+interface UpdateOwnReferencesParams {
+  readonly abortSignal: AbortSignal;
+
+  /**
+   * Finds the file a reference of the note named when the note was renamed.
+   */
+  readonly getTargetFile: (reference: Reference) => null | TFile;
+
+  /**
+   * Where the note is now.
+   */
+  readonly notePath: string;
 }
 
 /**
@@ -548,7 +583,7 @@ class DeleteHandler {
       return;
     }
 
-    if (await this.app.vault.adapter.exists(this.file.path)) {
+    if (await checkExistsOnDisk(this.app, this.file.path)) {
       getLibDebugger('RenameDeleteHandler:handleDelete')(
         `Skipping delete handler of ${this.file.path} as the file still exists on disk (index-only removal, not a real deletion).`
       );
@@ -1375,6 +1410,8 @@ class RenameHandler {
   private readonly oldPath: string;
   private oldPathBacklinksMap: Map<string, Reference[]>;
   private readonly pluginNoticeComponent: PluginNoticeComponent;
+  private readonly postponedLinkUpdatesComponent: PostponedLinkUpdatesComponent;
+  private readonly renameJournal: RenameJournal;
   private readonly renameJournalCursor: RenameJournalCursor;
   private readonly renameOriginCursor: RenameJournalCursor;
   private readonly resourceLockComponent: null | ResourceLockComponent;
@@ -1394,6 +1431,8 @@ class RenameHandler {
     this.oldPath = params.oldPath;
     this.oldPathBacklinksMap = params.oldPathBacklinksMap;
     this.pluginNoticeComponent = params.pluginNoticeComponent;
+    this.postponedLinkUpdatesComponent = params.postponedLinkUpdatesComponent;
+    this.renameJournal = params.renameJournal;
     this.renameJournalCursor = params.renameJournalCursor;
     this.renameOriginCursor = params.renameOriginCursor;
     this.settingsManager = params.settingsManager;
@@ -1441,7 +1480,7 @@ class RenameHandler {
         renameOriginCursor: this.renameOriginCursor,
         settingsManager: this.settingsManager
       });
-      await renameMap.fill();
+      await this.fillRenameMap(renameMap);
       this.abortSignal.throwIfAborted();
 
       const settings = this.settingsManager.getSettings();
@@ -1462,8 +1501,7 @@ class RenameHandler {
           if (attachmentOldPath === this.oldPath) {
             continue;
           }
-          const attachmentOldPathBacklinks = await getBacklinksForFileSafe({ app: this.app, pathOrFile: attachmentOldPath });
-          const attachmentOldPathBacklinksMap = attachmentOldPathBacklinks.data;
+          const attachmentOldPathBacklinksMap = await getBacklinksOrIndexed(this.app, attachmentOldPath);
           this.abortSignal.throwIfAborted();
           renameMap.initBacklinksMap({
             combinedBacklinksMap,
@@ -1486,11 +1524,7 @@ class RenameHandler {
         }
       }
 
-      await cleanupEmptyFolders({
-        app: this.app,
-        emptyFolderBehavior: settings.emptyFolderBehavior ?? EmptyFolderBehavior.Keep,
-        folderPaths: [...parentFolderPaths]
-      });
+      await this.cleanupParentFolders(parentFolderPaths, settings.emptyFolderBehavior ?? EmptyFolderBehavior.Keep);
       this.abortSignal.throwIfAborted();
 
       /*
@@ -1525,7 +1559,7 @@ class RenameHandler {
       if (this.backlinkBatch) {
         this.backlinkBatch.add(this.renameJournalCursor.resolveKeys(combinedBacklinksMap, mergeMissingEntries));
       } else {
-        await editRenameBacklinks({
+        await editRenameBacklinksOrPostpone({
           abortSignal: this.abortSignal,
           app: this.app,
           /*
@@ -1537,6 +1571,8 @@ class RenameHandler {
           getNewTargetPath: (oldTargetPath) => this.renameOriginCursor.resolve(renameMap.get(oldTargetPath) ?? oldTargetPath),
           linkUpdateProgressReporter: this.linkUpdateProgressReporter,
           pluginNoticeComponent,
+          postponedLinkUpdatesComponent: this.postponedLinkUpdatesComponent,
+          renameJournal: this.renameJournal,
           resourceLockComponent: this.resourceLockComponent,
           shouldUpdateFileNameAliases: settings.shouldUpdateFileNameAliases,
           // A linking note renamed while this job ran is rewritten where it is now, not skipped at the path it left.
@@ -1546,11 +1582,11 @@ class RenameHandler {
       }
 
       if (isNote(this.newPath)) {
-        await this.updateOwnReferences(settings.shouldUpdateFileNameAliases);
+        await this.updateOwnReferencesOrPostpone();
         this.abortSignal.throwIfAborted();
       }
 
-      if (!getFileOrNull({ app: this.app, pathOrFile: this.newPath }) || !await this.app.vault.adapter.exists(this.newPath)) {
+      if (!getFileOrNull({ app: this.app, pathOrFile: this.newPath }) || !await checkExistsOnDisk(this.app, this.newPath)) {
         let interruptedRenames = this.interruptedRenamesMap.get(this.newPath);
         if (!interruptedRenames) {
           interruptedRenames = [];
@@ -1589,6 +1625,28 @@ class RenameHandler {
     }
   }
 
+  /**
+   * Prunes the folders the moved attachments left. A vault too busy for it keeps an empty folder, which is no reason
+   * to leave the links behind it as they were.
+   *
+   * @param folderPaths - The folders that lost a file.
+   * @param emptyFolderBehavior - What to do with one that is empty now.
+   */
+  private async cleanupParentFolders(folderPaths: ReadonlySet<string>, emptyFolderBehavior: EmptyFolderBehavior): Promise<void> {
+    try {
+      await retryOnFileSystemTimeout({
+        abortSignal: this.abortSignal,
+        operationFunction: () => cleanupEmptyFolders({ app: this.app, emptyFolderBehavior, folderPaths: [...folderPaths] }),
+        operationName: 'Clean up empty folders'
+      });
+    } catch (error) {
+      if (!isFileSystemTimeoutError(error)) {
+        throw error;
+      }
+      console.warn('The vault is too busy to clean up the folders a rename left empty.', [...folderPaths]);
+    }
+  }
+
   private async continueInterruptedRenames(): Promise<void> {
     const interruptedRenames = this.interruptedRenamesMap.get(this.oldPath);
     if (!interruptedRenames) {
@@ -1610,11 +1668,31 @@ class RenameHandler {
         oldPath: interruptedRename.oldPath,
         oldPathBacklinksMap: this.oldPathBacklinksMap,
         pluginNoticeComponent: this.pluginNoticeComponent,
+        postponedLinkUpdatesComponent: this.postponedLinkUpdatesComponent,
+        renameJournal: this.renameJournal,
         renameJournalCursor: this.renameJournalCursor,
         renameOriginCursor: this.renameOriginCursor,
         resourceLockComponent: this.resourceLockComponent,
         settingsManager: this.settingsManager
       }).handle();
+    }
+  }
+
+  /**
+   * Plans the attachment moves. When the vault is too busy to finish the plan, the attachments not planned yet stay
+   * where they are, their links keep working, and the links to the renamed file itself are still rewritten.
+   *
+   * @param renameMap - The map to fill.
+   */
+  private async fillRenameMap(renameMap: RenameMap): Promise<void> {
+    try {
+      await renameMap.fill();
+    } catch (error) {
+      if (!isFileSystemTimeoutError(error)) {
+        throw error;
+      }
+      console.warn(`The vault is too busy to plan the attachment moves of ${this.newPath}.`, error);
+      this.pluginNoticeComponent.showNotice(`The vault is too busy, so some attachments of ${this.newPath} were not moved with it.`);
     }
   }
 
@@ -1664,37 +1742,43 @@ class RenameHandler {
    *
    * A canvas always counts as changed, because its links live in its JSON, which the markdown check cannot read.
    *
+   * @param params - Where the note is, and the abort signal.
    * @param referenceConverter - The converter the rewrite applies.
    * @returns Whether the rewrite would change the note.
    */
-  private async hasOwnReferenceChanges(referenceConverter: (reference: Reference) => null | string): Promise<boolean> {
-    if (!isMarkdownFile(this.newPath)) {
+  private async hasOwnReferenceChanges(params: UpdateOwnReferencesParams, referenceConverter: (reference: Reference) => null | string): Promise<boolean> {
+    const { abortSignal, notePath } = params;
+    if (!isMarkdownFile(notePath)) {
       return true;
     }
 
-    const file = getFileOrNull({ app: this.app, pathOrFile: this.newPath });
+    const file = getFileOrNull({ app: this.app, pathOrFile: notePath });
     if (!file) {
       return false;
     }
 
     let content: string;
     try {
-      content = await this.app.vault.read(file);
+      content = await retryOnFileSystemTimeout({
+        abortSignal,
+        operationFunction: () => this.app.vault.read(file),
+        operationName: `Read ${notePath}`
+      });
     } catch (error) {
       /*
        * The note was renamed again on disk and the vault index has not caught up yet, which is the window between the
        * adapter's rename and its `renamed` event. The later rename's job takes this one over as an interrupted rename,
        * own links included, so there is nothing to do here (issue #15).
        */
-      if (await this.app.vault.adapter.exists(this.newPath)) {
+      if (isFileSystemTimeoutError(error) || await checkExistsOnDisk(this.app, notePath)) {
         throw error;
       }
-      getLibDebugger('RenameDeleteHandler:updateOwnReferences')(`Skipping the own links of ${this.newPath}: the note left that path on disk before its turn.`);
+      getLibDebugger('RenameDeleteHandler:updateOwnReferences')(`Skipping the own links of ${notePath}: the note left that path on disk before its turn.`);
       return false;
     }
-    this.abortSignal.throwIfAborted();
+    abortSignal.throwIfAborted();
     const newContent = await editReferencesInContent({
-      abortSignal: this.abortSignal,
+      abortSignal,
       app: this.app,
       content,
       referenceConverter
@@ -1720,8 +1804,7 @@ class RenameHandler {
     let oldPathBacklinksMapRefreshed: Map<string, Reference[]>;
     {
       using _registration = registerFiles(this.app, [fakeOldFile]);
-      const fakeOldFileBacklinks = await getBacklinksForFileSafe({ app: this.app, pathOrFile: fakeOldFile });
-      oldPathBacklinksMapRefreshed = fakeOldFileBacklinks.data;
+      oldPathBacklinksMapRefreshed = await getBacklinksOrIndexed(this.app, fakeOldFile);
     }
 
     for (const [backlinkPath, refreshedLinks] of oldPathBacklinksMapRefreshed) {
@@ -1767,8 +1850,21 @@ class RenameHandler {
       return newPath;
     }
     this.handledRenames.add(currentOldPath, newPath);
-    newPath = await renameSafe({ app: this.app, newPath, oldPathOrAbstractFile: currentOldPath });
-    return newPath;
+    try {
+      return await renameSafe({ app: this.app, newPath, oldPathOrAbstractFile: currentOldPath });
+    } catch (error) {
+      if (!isFileSystemTimeoutError(error)) {
+        throw error;
+      }
+      /*
+       * Not retried: Obsidian stopped waiting for the move, which can still go through. If it does, its own rename
+       * event is no longer known as handled, so the links to the attachment are rewritten then, like after any rename.
+       */
+      this.handledRenames.delete(currentOldPath, newPath);
+      console.warn(`The vault is too busy to move ${currentOldPath} to ${newPath}.`, error);
+      this.pluginNoticeComponent.showNotice(`The vault is too busy, so ${currentOldPath} was not moved to ${newPath}.`);
+      return oldPath;
+    }
   }
 
   /**
@@ -1786,20 +1882,21 @@ class RenameHandler {
    * typing. So a markdown note is checked without the lock first, and edited only when one of its links changes:
    * otherwise every rename of an open note flashed the lock, even of a note with no links (issue #13).
    *
-   * @param shouldUpdateFileNameAlias - Whether an alias equal to the old file name is updated.
+   * @param params - Where the note is, and how to find what its links named.
    */
-  private async updateOwnReferences(shouldUpdateFileNameAlias: boolean | undefined): Promise<void> {
-    if (isCanvasFile(this.newPath) && !this.app.internalPlugins.getEnabledPluginById(InternalPluginName.Canvas)) {
+  private async updateOwnReferences(params: UpdateOwnReferencesParams): Promise<void> {
+    const { getTargetFile, notePath } = params;
+    if (isCanvasFile(notePath) && !this.app.internalPlugins.getEnabledPluginById(InternalPluginName.Canvas)) {
       return;
     }
 
+    const shouldUpdateFileNameAlias = this.settingsManager.getSettings().shouldUpdateFileNameAliases;
     const referenceConverter = (reference: Reference): null | string => {
-      const targetFile = extractReferenceFile({ app: this.app, reference, sourcePathOrFile: this.oldPath })
-        ?? this.findRenamedReferenceTarget(reference);
+      const targetFile = getTargetFile(reference);
       return targetFile
         ? updateLink(normalizeOptionalProperties<UpdateLinkParams>({
           app: this.app,
-          newSourcePathOrFile: this.newPath,
+          newSourcePathOrFile: notePath,
           newTargetPathOrFile: targetFile,
           oldSourcePathOrFile: this.oldPath,
           reference,
@@ -1808,18 +1905,61 @@ class RenameHandler {
         : null;
     };
 
-    if (!await this.hasOwnReferenceChanges(referenceConverter)) {
+    if (!await this.hasOwnReferenceChanges(params, referenceConverter)) {
       return;
     }
 
     await editReferences(normalizeOptionalProperties<EditReferencesParams>({
       app: this.app,
-      pathOrFile: this.newPath,
+      pathOrFile: notePath,
       pluginNoticeComponent: this.pluginNoticeComponent,
       referenceConverter,
       resourceLockComponent: this.resourceLockComponent,
       shouldFailOnMissingFile: false
     }));
+  }
+
+  private async updateOwnReferencesOrPostpone(): Promise<void> {
+    const getTargetFile = (reference: Reference): null | TFile => extractReferenceFile({ app: this.app, reference, sourcePathOrFile: this.oldPath }) ?? this.findRenamedReferenceTarget(reference);
+    try {
+      await this.updateOwnReferences({ abortSignal: this.abortSignal, getTargetFile, notePath: this.newPath });
+    } catch (error) {
+      if (!isFileSystemTimeoutError(error)) {
+        throw error;
+      }
+
+      /*
+       * What each link names is settled now. By the later try the note can be renamed again or edited, and a link
+       * written since, read from the note's old path, could name another file. A link whose text changed is left alone.
+       */
+      const cache = this.app.metadataCache.getCache(this.newPath);
+      const targetPaths = new Map<string, string>();
+      for (const reference of cache ? getReferences({ cache }) : []) {
+        const targetFile = getTargetFile(reference);
+        if (targetFile) {
+          targetPaths.set(getLinkIdentityKey(reference), targetFile.path);
+        }
+      }
+
+      const targetCursor = this.renameJournal.openCursor();
+      const noteCursor = this.renameOriginCursor.fork();
+      this.postponedLinkUpdatesComponent.postpone([{
+        dispose: (): void => {
+          targetCursor.dispose();
+          noteCursor.dispose();
+        },
+        getNotePath: (): string => noteCursor.resolve(this.newPath),
+        update: (abortSignal): Promise<void> =>
+          this.updateOwnReferences({
+            abortSignal,
+            getTargetFile: (reference) => {
+              const targetPath = targetPaths.get(getLinkIdentityKey(reference));
+              return targetPath === undefined ? null : getFileOrNull({ app: this.app, pathOrFile: targetCursor.resolve(targetPath) });
+            },
+            notePath: noteCursor.resolve(this.newPath)
+          })
+      }]);
+    }
   }
 }
 
@@ -1876,7 +2016,11 @@ class RenameMap {
     // Reading the canvas references directly moves them with the canvas (mirroring note behavior).
     // The file already lives at the new path after the rename, so read the references from there.
     if (isCanvasFile(this.oldPath)) {
-      const canvasReferences = await getCanvasReferences(this.app, this.currentNewPath);
+      const canvasReferences = await retryOnFileSystemTimeout({
+        abortSignal: this.abortSignal,
+        operationFunction: () => getCanvasReferences(this.app, this.currentNewPath),
+        operationName: `Read ${this.currentNewPath}`
+      });
       this.oldPathLinks.push(...canvasReferences);
     }
 
@@ -2034,7 +2178,7 @@ class RenameMap {
    * @returns Whether the attachment moves with this note.
    */
   private async canMoveLinkedAttachment(attachmentFile: TFile, newAttachmentFolderPath: string): Promise<boolean> {
-    const backlinks = await getBacklinksForFileSafe({ app: this.app, pathOrFile: attachmentFile });
+    const backlinks = await getBacklinksOrIndexed(this.app, attachmentFile);
     this.abortSignal.throwIfAborted();
     const linkerPaths = new Set<string>(backlinks.keys());
     linkerPaths.delete(this.oldPath);
@@ -2228,6 +2372,8 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
    */
   private isMovingMany = false;
 
+  private readonly postponedLinkUpdatesComponent: PostponedLinkUpdatesComponent;
+
   private readonly renameJournal = new RenameJournal();
 
   private readonly rescueDecisionScope = new RescueDecisionScope();
@@ -2246,6 +2392,7 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
     this.pluginNoticeComponent = params.pluginNoticeComponent;
     this.settingsBuilder = params.settingsBuilder;
     this.settingsManager = new SettingsManager(this.settingsBuilder);
+    this.postponedLinkUpdatesComponent = new PostponedLinkUpdatesComponent({ pluginNoticeComponent: this.pluginNoticeComponent });
   }
 
   /**
@@ -2335,11 +2482,16 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
 
     // Each note is its own file, so the rewrites are independent; a few at a time keep the file system busy.
     const pending = [...snapshot];
+    const postponedLinkUpdates: PostponedLinkUpdate[] = [];
     await Promise.all(Array.from({ length: MOVE_MANY_REWRITE_CONCURRENCY }, async () => {
       for (let next = pending.pop(); next; next = pending.pop()) {
-        await this.rewriteMovedReferences(plan, ...next);
+        const postponedLinkUpdate = await this.rewriteMovedReferencesOrGetPostponed(plan, ...next);
+        if (postponedLinkUpdate) {
+          postponedLinkUpdates.push(postponedLinkUpdate);
+        }
       }
     }));
+    this.postponedLinkUpdatesComponent.postpone(postponedLinkUpdates);
   }
 
   /**
@@ -2349,6 +2501,7 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
     this.registerEvent(this.app.vault.on('delete', this.handleDelete.bind(this)));
     this.registerEvent(this.app.vault.on('rename', this.handleRename.bind(this)));
     this.registerEvent(this.app.metadataCache.on('deleted', this.handleMetadataDeleted.bind(this)));
+    this.addChild(this.postponedLinkUpdatesComponent);
 
     this.addChild(
       new FileManagerRunAsyncLinkUpdatePatchComponent({
@@ -2434,12 +2587,14 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
       this.backlinkBatch = null;
     }
 
-    await editRenameBacklinks({
+    await editRenameBacklinksOrPostpone({
       abortSignal: this.abortSignalComponent.abortSignal,
       app: this.app,
       getNewTargetPath: (oldTargetPath) => backlinkBatch.resolve(oldTargetPath),
       linkUpdateProgressReporter: this.linkUpdateProgressReporter,
       pluginNoticeComponent: this.pluginNoticeComponent,
+      postponedLinkUpdatesComponent: this.postponedLinkUpdatesComponent,
+      renameJournal: this.renameJournal,
       resourceLockComponent: this.resourceLockComponent,
       shouldUpdateFileNameAliases: this.settingsManager.getSettings().shouldUpdateFileNameAliases,
       snapshot: backlinkBatch.getResolvedSnapshot()
@@ -2451,37 +2606,26 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
      * when the target moved, so it was not in the target's snapshot either. Resolve each still-dangling link from
      * where the note was before the batch, and follow the target through the batch's renames.
      */
+    const postponedLinkUpdates: PostponedLinkUpdate[] = [];
     for (const [currentPath, originalPath] of backlinkBatch.getRenamedFiles()) {
       if (!isNote(currentPath) || !getFileOrNull({ app: this.app, pathOrFile: currentPath })) {
         continue;
       }
-      await editReferences({
-        app: this.app,
-        pathOrFile: currentPath,
-        pluginNoticeComponent: this.pluginNoticeComponent,
-        referenceConverter: (reference) => {
-          const { linkPath } = splitSubpath(reference.link);
-          if (!linkPath || this.app.metadataCache.getFirstLinkpathDest(linkPath, currentPath)) {
-            return null;
-          }
-          const oldTargetPath = join(dirname(originalPath), linkPath);
-          const newTargetPath = [backlinkBatch.resolve(oldTargetPath), backlinkBatch.resolve(`${oldTargetPath}.md`)]
-            .find((path) => getFileOrNull({ app: this.app, pathOrFile: path }) !== null);
-          if (!newTargetPath) {
-            return null;
-          }
-          return updateLink(normalizeOptionalProperties<UpdateLinkParams>({
-            app: this.app,
-            newSourcePathOrFile: currentPath,
-            newTargetPathOrFile: newTargetPath,
-            oldTargetPathOrFile: oldTargetPath,
-            reference,
-            shouldUpdateFileNameAlias: this.settingsManager.getSettings().shouldUpdateFileNameAliases
-          }));
-        },
-        resourceLockComponent: this.resourceLockComponent
-      });
+      try {
+        await this.repairDanglingReferences(currentPath, originalPath, (path) => backlinkBatch.resolve(path));
+      } catch (error) {
+        if (!isFileSystemTimeoutError(error)) {
+          throw error;
+        }
+        const cursor = this.renameJournal.openCursor();
+        postponedLinkUpdates.push({
+          dispose: cursor.dispose,
+          getNotePath: () => cursor.resolve(currentPath),
+          update: () => this.repairDanglingReferences(cursor.resolve(currentPath), originalPath, (path) => cursor.resolve(backlinkBatch.resolve(path)))
+        });
+      }
     }
+    this.postponedLinkUpdatesComponent.postpone(postponedLinkUpdates);
   }
 
   private handleDelete(file: TAbstractFile): void {
@@ -2617,6 +2761,8 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
             oldPath,
             oldPathBacklinksMap,
             pluginNoticeComponent: this.pluginNoticeComponent,
+            postponedLinkUpdatesComponent: this.postponedLinkUpdatesComponent,
+            renameJournal: this.renameJournal,
             renameJournalCursor,
             renameOriginCursor,
             resourceLockComponent: this.resourceLockComponent,
@@ -2649,29 +2795,64 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
   }
 
   /**
+   * Rewrites the links of a note renamed in a batch that name no file from where the note is now.
+   *
+   * @param notePath - Where the note is now.
+   * @param originalPath - Where it was before the batch.
+   * @param resolveTargetPath - Follows a path from before the batch to where its file is now.
+   */
+  private async repairDanglingReferences(notePath: string, originalPath: string, resolveTargetPath: (path: string) => string): Promise<void> {
+    await editReferences({
+      app: this.app,
+      pathOrFile: notePath,
+      pluginNoticeComponent: this.pluginNoticeComponent,
+      referenceConverter: (reference) => {
+        const { linkPath } = splitSubpath(reference.link);
+        if (!linkPath || this.app.metadataCache.getFirstLinkpathDest(linkPath, notePath)) {
+          return null;
+        }
+        const oldTargetPath = join(dirname(originalPath), linkPath);
+        const newTargetPath = [resolveTargetPath(oldTargetPath), resolveTargetPath(`${oldTargetPath}.md`)]
+          .find((path) => getFileOrNull({ app: this.app, pathOrFile: path }) !== null);
+        if (!newTargetPath) {
+          return null;
+        }
+        return updateLink(normalizeOptionalProperties<UpdateLinkParams>({
+          app: this.app,
+          newSourcePathOrFile: notePath,
+          newTargetPathOrFile: newTargetPath,
+          oldTargetPathOrFile: oldTargetPath,
+          reference,
+          shouldUpdateFileNameAlias: this.settingsManager.getSettings().shouldUpdateFileNameAliases
+        }));
+      },
+      resourceLockComponent: this.resourceLockComponent,
+      shouldFailOnMissingFile: false
+    });
+  }
+
+  /**
    * Rewrites one note's links after {@link moveMany}, from the snapshot taken before the moves.
    *
-   * @param plan - The moves, by old path.
-   * @param oldSourcePath - The path the note had before the moves.
-   * @param linkTargets - Its links, keyed by where they sit, with the path each resolved to before the moves.
+   * @param params - Where the note was and is, and how to find what its links named before and name now.
    * @returns A {@link Promise} that resolves once the note is rewritten.
    */
-  private async rewriteMovedReferences(plan: ReadonlyMap<string, string>, oldSourcePath: string, linkTargets: Map<string, string>): Promise<void> {
+  private async rewriteMovedReferences(params: RenameDeleteHandlerComponentRewriteMovedReferencesParams): Promise<void> {
+    const { getNewTargetPath, getOldTargetPath, newSourcePath, oldSourcePath } = params;
     const shouldUpdateFileNameAlias = this.settingsManager.getSettings().shouldUpdateFileNameAliases;
-    const newSourcePath = plan.get(oldSourcePath) ?? oldSourcePath;
     await editReferences({
       app: this.app,
       pathOrFile: newSourcePath,
       pluginNoticeComponent: this.pluginNoticeComponent,
       referenceConverter: (reference) => {
-        const oldTargetPath = linkTargets.get(getReferenceKey(reference));
-        if (oldTargetPath === undefined) {
+        const oldTargetPath = getOldTargetPath(reference);
+        if (oldTargetPath === null) {
           return null;
         }
         return updateLink(normalizeOptionalProperties<UpdateLinkParams>({
           app: this.app,
           newSourcePathOrFile: newSourcePath,
-          newTargetPathOrFile: plan.get(oldTargetPath) ?? oldTargetPath,
+          newTargetPathOrFile: getNewTargetPath(oldTargetPath),
           oldSourcePathOrFile: oldSourcePath,
           oldTargetPathOrFile: oldTargetPath,
           reference,
@@ -2681,6 +2862,81 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
       resourceLockComponent: this.resourceLockComponent
     });
   }
+
+  /**
+   * Rewrites one note's links after {@link moveMany}, and hands the rewrite back for later when the vault is too busy.
+   *
+   * @param plan - The moves, by old path.
+   * @param oldSourcePath - The path the note had before the moves.
+   * @param linkTargets - Its links, keyed by where they sit, with the path each resolved to before the moves.
+   * @returns The rewrite to try again later, or `null` once the note is rewritten.
+   */
+  private async rewriteMovedReferencesOrGetPostponed(
+    plan: ReadonlyMap<string, string>,
+    oldSourcePath: string,
+    linkTargets: Map<string, string>
+  ): Promise<null | PostponedLinkUpdate> {
+    const newSourcePath = plan.get(oldSourcePath) ?? oldSourcePath;
+    try {
+      await this.rewriteMovedReferences({
+        getNewTargetPath,
+        getOldTargetPath: (reference) => linkTargets.get(getReferenceKey(reference)) ?? null,
+        newSourcePath,
+        oldSourcePath
+      });
+      return null;
+    } catch (error) {
+      if (!isFileSystemTimeoutError(error)) {
+        throw error;
+      }
+    }
+
+    // By the later try the note can be edited, which moves its links, so they are known by their text from here on.
+    const cache = this.app.metadataCache.getCache(newSourcePath);
+    const oldTargetPaths = new Map<string, string>();
+    for (const reference of cache ? getReferences({ cache }) : []) {
+      const oldTargetPath = linkTargets.get(getReferenceKey(reference));
+      if (oldTargetPath !== undefined) {
+        oldTargetPaths.set(getLinkIdentityKey(reference), oldTargetPath);
+      }
+    }
+
+    const cursor = this.renameJournal.openCursor();
+    return {
+      dispose: cursor.dispose,
+      getNotePath: (): string => cursor.resolve(newSourcePath),
+      update: async (): Promise<void> => {
+        const notePath = cursor.resolve(newSourcePath);
+        if (!getFileOrNull({ app: this.app, pathOrFile: notePath })) {
+          return;
+        }
+        await this.rewriteMovedReferences({
+          getNewTargetPath: (oldTargetPath) => cursor.resolve(getNewTargetPath(oldTargetPath)),
+          getOldTargetPath: (reference) => oldTargetPaths.get(getLinkIdentityKey(reference)) ?? null,
+          newSourcePath: notePath,
+          oldSourcePath
+        });
+      }
+    };
+
+    function getNewTargetPath(oldTargetPath: string): string {
+      return plan.get(oldTargetPath) ?? oldTargetPath;
+    }
+  }
+}
+
+/**
+ * Tells whether a file is on disk, waiting out a busy vault.
+ *
+ * @param app - The Obsidian app instance.
+ * @param path - The path to look at.
+ * @returns Whether something is there.
+ */
+async function checkExistsOnDisk(app: App, path: string): Promise<boolean> {
+  return await retryOnFileSystemTimeout({
+    operationFunction: () => app.vault.adapter.exists(path),
+    operationName: `Check ${path}`
+  });
 }
 
 /**
@@ -2789,45 +3045,81 @@ async function didRescueStillUsedAttachment(params: DidRescueStillUsedAttachment
  * Rewrites, in each linking note of `snapshot`, the links that pointed at a renamed file, so they point at its new
  * path. Used per rename, and once for a whole batch ({@link BacklinkBatch}).
  *
+ * A linking note the busy vault times out on, retries included, does not stop the others: it is left as it was and
+ * handed back.
+ *
  * @param params - The snapshot and how to find each renamed file's new path.
+ * @returns The part of the snapshot that was not rewritten because the vault was too busy.
  */
-async function editRenameBacklinks(params: EditRenameBacklinksParams): Promise<void> {
+async function editRenameBacklinks(params: EditRenameBacklinksParams): Promise<Map<string, Map<string, string>>> {
   const renamedFilePaths = getObsidianLibState('renamedFilePaths', new Set<string>()).value;
   const renamedLinks = getObsidianLibState('renamedLinkPaths', new Set<string>()).value;
   const linkIndexes = new Map<string, number>();
   const snapshot = new Map<string, Map<string, string>>();
+  const timedOutHolders = new Map<string, Map<string, string>>();
   const openFilePaths = getOpenFilePaths(params.app);
   for (const [backlinkPath, linkKeyToPathMap] of params.snapshot) {
-    if (isCanvasFile(backlinkPath) && !await shouldEditCanvasHolder(params.app, backlinkPath, linkKeyToPathMap)) {
-      continue;
+    try {
+      const shouldEdit = await retryOnFileSystemTimeout({
+        abortSignal: params.abortSignal,
+        operationFunction: () => shouldEditHolder(backlinkPath, linkKeyToPathMap),
+        operationName: `Read ${backlinkPath}`
+      });
+      if (shouldEdit) {
+        snapshot.set(backlinkPath, linkKeyToPathMap);
+      }
+    } catch (error) {
+      if (!isFileSystemTimeoutError(error)) {
+        throw error;
+      }
+      timedOutHolders.set(backlinkPath, linkKeyToPathMap);
     }
+  }
 
+  const total = snapshot.size;
+  while (snapshot.size > 0) {
+    try {
+      await editBacklinksSnapshot(normalizeOptionalProperties<EditBacklinksSnapshotParams<string>>({
+        abortSignal: params.abortSignal,
+        app: params.app,
+        linkUpdateProgressReporter: ({ currentPath }) => {
+          snapshot.delete(currentPath);
+          params.linkUpdateProgressReporter?.({ currentPath, processed: total - snapshot.size, total });
+        },
+        pluginNoticeComponent: params.pluginNoticeComponent,
+        referenceConverter,
+        referenceIdentityKeyProvider: getLinkIdentityKey,
+        resourceLockComponent: params.resourceLockComponent,
+        shouldFailOnMissingFile: false,
+        // The converter logs every link it declines, so it has to be shown the ones the snapshot does not name.
+        shouldVisitUnmatchedReferences: true,
+        snapshot
+      }));
+    } catch (error) {
+      // The library edits the notes one by one, in order, and reports each one it is done with, so the first left failed.
+      const [timedOutHolder] = snapshot;
+      if (!isFileSystemTimeoutError(error) || !timedOutHolder) {
+        throw error;
+      }
+      const [backlinkPath, linkKeyToPathMap] = timedOutHolder;
+      timedOutHolders.set(backlinkPath, linkKeyToPathMap);
+      snapshot.delete(backlinkPath);
+      forgetUpdatedLinks(backlinkPath);
+    }
+  }
+
+  return timedOutHolders;
+
+  async function shouldEditHolder(backlinkPath: string, linkKeyToPathMap: Map<string, string>): Promise<boolean> {
     /*
      * The library locks a holder before it reads it, and the lock shows in the holder's tab and refuses typing. The
      * renamed note is always a holder of its own links, so every rename of an open note flashed the lock, even when
      * nothing in it changed (issue #13). An open holder is therefore checked without the lock first. A closed one is
      * not: its lock shows nowhere, and checking it would read every holder of a mass rename twice.
      */
-    if (openFilePaths.has(backlinkPath) && !await shouldEditMarkdownHolder(params, backlinkPath, linkKeyToPathMap)) {
-      continue;
-    }
-
-    snapshot.set(backlinkPath, linkKeyToPathMap);
+    return (!isCanvasFile(backlinkPath) || await shouldEditCanvasHolder(params.app, backlinkPath, linkKeyToPathMap))
+      && (!openFilePaths.has(backlinkPath) || await shouldEditMarkdownHolder(params, backlinkPath, linkKeyToPathMap));
   }
-
-  await editBacklinksSnapshot(normalizeOptionalProperties<EditBacklinksSnapshotParams<string>>({
-    abortSignal: params.abortSignal,
-    app: params.app,
-    linkUpdateProgressReporter: params.linkUpdateProgressReporter ?? undefined,
-    pluginNoticeComponent: params.pluginNoticeComponent,
-    referenceConverter,
-    referenceIdentityKeyProvider: getLinkIdentityKey,
-    resourceLockComponent: params.resourceLockComponent,
-    shouldFailOnMissingFile: false,
-    // The converter logs every link it declines, so it has to be shown the ones the snapshot does not name.
-    shouldVisitUnmatchedReferences: true,
-    snapshot
-  }));
 
   function referenceConverter({ payload: oldAttachmentPath, reference, sourcePath: newBacklinkPath }: BacklinkConversionParams<string>): null | string {
     /*
@@ -2870,6 +3162,50 @@ async function editRenameBacklinks(params: EditRenameBacklinksParams): Promise<v
 }
 
 /**
+ * Runs {@link editRenameBacklinks}, and keeps each linking note the busy vault timed out on to be rewritten later.
+ *
+ * @param params - The rewrite's parameters, and where to keep what is left.
+ */
+async function editRenameBacklinksOrPostpone(params: EditRenameBacklinksOrPostponeParams): Promise<void> {
+  // Taken before the rewrite, so a linking note renamed while the others are rewritten is followed.
+  const holderCursor = params.renameJournal.openCursor();
+  try {
+    const timedOutHolders = await editRenameBacklinks(params);
+    params.postponedLinkUpdatesComponent.postpone(
+      [...timedOutHolders].map(([backlinkPath, linkKeyToPathMap]): PostponedLinkUpdate => {
+        const noteCursor = holderCursor.fork();
+        const targetCursor = params.renameJournal.openCursor();
+        const newTargetPaths = new Map([...linkKeyToPathMap.values()].map((oldTargetPath) => [oldTargetPath, params.getNewTargetPath(oldTargetPath)]));
+        return {
+          dispose: (): void => {
+            noteCursor.dispose();
+            targetCursor.dispose();
+          },
+          getNotePath: () => noteCursor.resolve(backlinkPath),
+          update: async (abortSignal): Promise<void> => {
+            const notePath = noteCursor.resolve(backlinkPath);
+            const stillTimedOutHolders = await editRenameBacklinks({
+              ...params,
+              abortSignal,
+              getNewTargetPath: (oldTargetPath) => targetCursor.resolve(newTargetPaths.get(oldTargetPath) ?? oldTargetPath),
+              linkUpdateProgressReporter: null,
+              snapshot: new Map([[notePath, linkKeyToPathMap]])
+            });
+            if (stillTimedOutHolders.size > 0) {
+              throw new Error(FILE_SYSTEM_TIMEOUT_MESSAGE);
+            }
+            // The postponed updates have a notice of their own, so the next rename's does not count them.
+            forgetUpdatedLinks(notePath);
+          }
+        };
+      })
+    );
+  } finally {
+    holderCursor.dispose();
+  }
+}
+
+/**
  * Lists the notes that would still reference a file once everything being deleted alongside it is gone.
  *
  * The same rule {@link deleteIfNotUsed} applies internally, restated here because the pre-pass has to know
@@ -2885,6 +3221,45 @@ async function findSurvivingNotePaths(params: FindSurvivingNotePathsParams): Pro
     backlinks.clear(deletedNotePath);
   }
   return backlinks.keys();
+}
+
+/**
+ * Takes a note's links out of what the next "Updated ... links" notice counts.
+ *
+ * @param notePath - The note's path.
+ */
+function forgetUpdatedLinks(notePath: string): void {
+  getObsidianLibState('renamedFilePaths', new Set<string>()).value.delete(notePath);
+  const renamedLinks = getObsidianLibState('renamedLinkPaths', new Set<string>()).value;
+  for (const renamedLink of renamedLinks) {
+    if (renamedLink.startsWith(`${notePath}//`)) {
+      renamedLinks.delete(renamedLink);
+    }
+  }
+}
+
+/**
+ * Finds the notes that link to a file. The library checks each one against its text, which reads it; when the vault is
+ * too busy for that, the links Obsidian has indexed are the answer, because a rename that knows most of its links is
+ * better than one that rewrites none.
+ *
+ * @param app - The Obsidian app instance.
+ * @param pathOrFile - The file, or its path.
+ * @returns The links to it, by linking note.
+ */
+async function getBacklinksOrIndexed(app: App, pathOrFile: string | TFile): Promise<Map<string, Reference[]>> {
+  try {
+    const backlinks = await retryOnFileSystemTimeout({
+      operationFunction: () => getBacklinksForFileSafe({ app, pathOrFile }),
+      operationName: `Find the links to ${typeof pathOrFile === 'string' ? pathOrFile : pathOrFile.path}`
+    });
+    return backlinks.data;
+  } catch (error) {
+    if (!isFileSystemTimeoutError(error)) {
+      throw error;
+    }
+    return getBacklinksForFileOrPath(app, pathOrFile).data;
+  }
 }
 
 /**
