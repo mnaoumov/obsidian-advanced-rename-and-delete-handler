@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 3.8.1
+
+This release has 3 fixes and 2 documentation changes. 4 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### Fixed
+
+- **delete:** tell Obsidian whether a deleted folder is gone
+- **rename:** update links later when the vault is too busy
+- **manifest:** give manifest.json the README's one-line description
+
+### Documentation
+
+- **demo-vault:** leave the start-note welcome out of the docs site
+- **changelog:** link issue references
+
 ## 3.8.0
 
 This release has 1 new feature. 2 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
