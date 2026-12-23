@@ -33,7 +33,6 @@ interface SettingLike {
 }
 
 let app: AppOriginal;
-let ensureDataFileExists: Mock<PluginSettingsComponent['ensureDataFileExists']>;
 let showNotice: Mock<PluginNoticeComponent['showNotice']>;
 
 beforeEach(() => {
@@ -42,7 +41,6 @@ beforeEach(() => {
     open: vi.fn(),
     openTabById: vi.fn()
   };
-  ensureDataFileExists = vi.fn<PluginSettingsComponent['ensureDataFileExists']>(() => noopAsync());
   showNotice = vi.fn<PluginNoticeComponent['showNotice']>();
 });
 
@@ -64,12 +62,6 @@ describe('FirstLoadNoticeComponent', () => {
       expect(noticeMessage().textContent).toContain('rename handling used to be on');
     });
 
-    it('should leave a data.json behind, so the next load finds a file and stays quiet', async () => {
-      await loadComponent(true);
-
-      expect(ensureDataFileExists).toHaveBeenCalledOnce();
-    });
-
     it('should open this plugin\'s settings from its button', async () => {
       await loadComponent(true);
 
@@ -82,11 +74,10 @@ describe('FirstLoadNoticeComponent', () => {
   });
 
   describe('when the first read found a data.json', () => {
-    it('should neither show a notice nor save', async () => {
+    it('should not show a notice', async () => {
       await loadComponent(false);
 
       expect(showNotice).not.toHaveBeenCalled();
-      expect(ensureDataFileExists).not.toHaveBeenCalled();
     });
   });
 });
@@ -97,7 +88,6 @@ async function loadComponent(wasDataFileMissingOnInitialLoad: boolean): Promise<
     pluginId: PLUGIN_ID,
     pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice }),
     pluginSettingsComponent: strictProxy<PluginSettingsComponent>({
-      ensureDataFileExists,
       wasDataFileMissingOnInitialLoad,
       whenLoadedFromFile: () => noopAsync()
     })

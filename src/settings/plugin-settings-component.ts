@@ -50,22 +50,6 @@ export class PluginSettingsComponent extends PluginSettingsComponentBase<PluginS
   }
 
   /**
-   * Leaves a `data.json` behind, so the next load no longer reads as a first run.
-   *
-   * `saveToFile` would write nothing here: it saves only what changed since the last read, and a first run has
-   * changed nothing. An empty object is enough — the next load fills in every default and writes the complete
-   * file itself. Written only while the file is still absent, so a save that got there first, such as an
-   * approved migration, is never overwritten.
-   */
-  public async ensureDataFileExists(): Promise<void> {
-    if (!isMissing(await this.dataHandler.loadData())) {
-      return;
-    }
-
-    await this.dataHandler.saveData({});
-  }
-
-  /**
    * Whether the path is a note this plugin should treat as one.
    *
    * A file whose extension makes it a note is still an attachment when

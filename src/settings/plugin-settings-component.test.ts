@@ -62,27 +62,12 @@ describe('PluginSettingsComponent', () => {
     expect(settings.treatAsAttachmentExtensions).toEqual(['.excalidraw.md', 'property:excalidraw-plugin']);
   });
 
-  describe('ensureDataFileExists', () => {
-    // Nothing changed since the read, so `saveToFile` would write nothing — which is why this exists.
-    it('should write a data.json when there is none', async () => {
-      const component = await loadComponent(null);
+  // The first-load notice relies on this to show once, and nothing else in the plugin writes a missing file.
+  it('should leave a complete data.json behind when the first load finds none', async () => {
+    await loadComponent(null);
 
-      await component.ensureDataFileExists();
-
-      expect(saveData).toHaveBeenCalledWith({});
-    });
-
-    it('should leave an existing data.json alone, so a save that got there first is kept', async () => {
-      const loadData = vi.fn<() => Promise<unknown>>().mockResolvedValue(null);
-      const component = await loadComponentWith(loadData);
-      // The library's own first load writes the default record when it finds no data.json; that is not the write under test.
-      saveData.mockClear();
-      loadData.mockResolvedValue({ shouldHandleRenames: true });
-
-      await component.ensureDataFileExists();
-
-      expect(saveData).not.toHaveBeenCalled();
-    });
+    expect(saveData).toHaveBeenCalledOnce();
+    expect(saveData).toHaveBeenCalledWith(expect.objectContaining({ shouldHandleRenames: false }));
   });
 
   describe('wasDataFileMissingOnInitialLoad', () => {

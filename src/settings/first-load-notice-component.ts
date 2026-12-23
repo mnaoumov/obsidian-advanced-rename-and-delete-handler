@@ -11,7 +11,9 @@
  * make the mechanism acceptable.
  *
  * A first run cannot tell that user apart from a fresh install — both show up as a missing `data.json` — so it
- * tells both. Then it writes the file, which is what makes "once" true: the next load finds settings to read.
+ * tells both. "Once" is the library's doing: its first load writes the full default record when there is no
+ * `data.json`, so the next load finds settings to read. This component must never write the file itself. A read
+ * that failed can look like a missing file, and a write on that answer replaces the user's saved settings.
  */
 
 import type { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/plugin-notice-component';
@@ -57,8 +59,6 @@ export class FirstLoadNoticeComponent extends ComponentEx {
      * the notice.
      */
     this.pluginNoticeComponent.showNotice(this.createMessage(), { isPermanent: true });
-
-    await this.pluginSettingsComponent.ensureDataFileExists();
   }
 
   private createMessage(): DocumentFragment {
