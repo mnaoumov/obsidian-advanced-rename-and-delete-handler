@@ -50,6 +50,7 @@ interface LeaveItResult {
   readonly doesAttachmentStillExistWhereItWas: boolean;
   readonly doesDeletedFolderStillExist: boolean;
   readonly isSecondDialogOpen: boolean;
+  readonly trashFileResult: boolean;
 }
 
 interface MigratableSettingsLike {
@@ -497,7 +498,7 @@ describe('Deleting a folder whose attachment two outside notes tie over', () => 
           leaveButton.click();
 
           await deletionSettlementPromise;
-          await deletionPromise;
+          const trashFileResult = await deletionPromise;
 
           /*
            * A decline is an answer like any other, so it too has to survive into the owning note's own
@@ -530,7 +531,8 @@ describe('Deleting a folder whose attachment two outside notes tie over', () => 
           return {
             doesAttachmentStillExistWhereItWas: app.vault.getFileByPath(ATTACHMENT) !== null,
             doesDeletedFolderStillExist: app.vault.getFolderByPath(DELETED_FOLDER) !== null,
-            isSecondDialogOpen
+            isSecondDialogOpen,
+            trashFileResult
           };
         } finally {
           // Saved at once, so a reload of `app.json` cannot hand the next suite this case's folder.
@@ -549,6 +551,8 @@ describe('Deleting a folder whose attachment two outside notes tie over', () => 
     // Declining is the conservative answer, and it is honoured: nothing moves and nothing is lost.
     expect(result.doesAttachmentStillExistWhereItWas).toBe(true);
     expect(result.doesDeletedFolderStillExist).toBe(true);
+    // The folder stayed, so Obsidian is told that it was not removed.
+    expect(result.trashFileResult).toBe(false);
 
     // A decline is remembered for the rest of the deletion, exactly as a pick is.
     expect(result.isSecondDialogOpen).toBe(false);
