@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## 3.9.0
+
+This release has 1 new feature, 1 fix and 1 documentation change.
+
+### New
+
+- Plugin overwrote my saved settings with its defaults, and those defaults leave attachments behind ([#18](https://github.com/mnaoumov/obsidian-advanced-rename-and-delete-handler/issues/18))
+
+### Fixed
+
+- **settings:** never save the defaults over settings that could not be read ([#18](https://github.com/mnaoumov/obsidian-advanced-rename-and-delete-handler/issues/18))
+
+### Documentation
+
+- **screenshots:** recapture the mobile frames with the Quick setup row
+
 ## 3.8.1
 
 This release has 3 fixes and 2 documentation changes. 4 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.

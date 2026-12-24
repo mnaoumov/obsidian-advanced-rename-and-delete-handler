@@ -1,7 +1,7 @@
 {
   "id": "advanced-rename-and-delete-handler",
   "name": "Advanced Rename and Delete Handler",
-  "version": "3.8.1",
+  "version": "3.9.0",
   "description": "Makes links, attachments and folders follow a note when you rename, move or delete it, so nothing is left broken or orphaned.",
   "author": "mnaoumov",
   "authorUrl": "https://github.com/mnaoumov/",
