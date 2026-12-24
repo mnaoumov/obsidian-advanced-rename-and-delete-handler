@@ -10,6 +10,7 @@ import type { PluginSettings } from './plugin-settings.ts';
 
 import { EmptyFolderBehavior } from '../rename-delete-handler/rename-delete-handler-component.ts';
 import {
+  ATTACHMENT_DELETION_CONFIRMATION_MODE_LABELS,
   AttachmentDeletionConfirmationMode,
   RescueAttachmentUsedByMultipleNotesMode
 } from './plugin-settings.ts';
@@ -52,7 +53,9 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
    * attachments are switches of their own, because moving a note's attachments with it is useful whoever
    * updates the links. `Scope` is last because it narrows both of the groups above it.
    *
-   * The plugins depending on this one come first of all, when there are any: they are the answer to "why is
+   * `Quick setup` comes first, because a user whose install does nothing yet needs it before any single switch.
+   *
+   * The plugins depending on this one come next, when there are any: they are the answer to "why is
    * this plugin in my vault", which is the question a user has when they open this tab wondering whether to
    * remove it.
    *
@@ -77,6 +80,7 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
         searchable: false,
         visible: () => this.getPluginGateComponent().hasActiveWarningConflicts()
       }),
+      this.quickSetupEx(),
       this.settingGroupEx({
         heading: 'Plugins that depend on this one',
         items: [
@@ -348,13 +352,7 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
             name: 'Ask before deleting attachments',
             render: (setting) => {
               setting.addDropdown((dropdown) => {
-                dropdown.addOptions({
-                  /* eslint-disable perfectionist/sort-objects -- Need to keep enum order. */
-                  [AttachmentDeletionConfirmationMode.Never]: 'Never',
-                  [AttachmentDeletionConfirmationMode.WhenMoreThanThreshold]: 'When more than the threshold',
-                  [AttachmentDeletionConfirmationMode.Always]: 'Always'
-                  /* eslint-enable perfectionist/sort-objects -- Need to keep enum order. */
-                });
+                dropdown.addOptions(ATTACHMENT_DELETION_CONFIRMATION_MODE_LABELS);
                 this.bind({
                   propertyName: 'attachmentDeletionConfirmationMode',
                   valueComponent: dropdown

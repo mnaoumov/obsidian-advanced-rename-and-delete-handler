@@ -59,7 +59,7 @@
  * pinned Obsidian shipped a new public release and the listing is being re-photographed on it. Either way,
  * look at the frame before committing it, rather than reaching for `git checkout`.
  *
- * The first is not hypothetical: shipping no-op defaults and the first-load notice moved shots 1 and 2 while
+ * The first is not hypothetical: shipping no-op defaults and the first-run notice moved shots 1 and 2 while
  * this suite was not being run, so the committed pair went on describing a version of the plugin that no
  * longer existed. That is the same defect as photographing the wrong Obsidian, arriving from the other side.
  *
@@ -124,20 +124,20 @@ const BLOCKED_NOTICE_TEXT = 'does nothing while';
 const FEATURE_COMMAND_ID = `${PLUGIN_ID}:delete-empty-folders`;
 
 /**
- * The first-load notice, which every capture run meets and no frame here wants.
+ * The first-run notice, which every capture run meets and no frame here wants.
  *
- * `FirstLoadNoticeComponent` speaks once per vault, when there is no `data.json` to read — which is every
- * run of this suite, because a capture always starts on a temporary vault. It is shown `isPermanent`, so
+ * `FirstRunNoticeComponent` speaks once per vault, when there is no `data.json` to read — which is every
+ * run of this suite, because a capture always starts on a temporary vault. It never hides by itself, so
  * unlike the rename notice it never clears itself, and it lands in the top-right corner: over the settings
  * panel that shot 1's caption promises, and over the very notice shot 2 exists to show. A store reader does
  * meet it, once, on an empty vault — but not stacked on top of these two views, which is what a permanent
  * toast nobody dismissed makes of them.
  *
- * So `beforeAll` dismisses it, exactly as clicking it would, and shots 1 and 2 assert it did not come back.
+ * So `beforeAll` removes it, and shots 1 and 2 assert it did not come back.
  * Shot 3 never sees it: the blocked path never reaches the component that shows it, and by then the first
  * load has written the file that makes "once" true anyway.
  */
-const FIRST_LOAD_NOTICE_TEXT = 'doing nothing yet';
+const FIRST_RUN_NOTICE_TEXT = 'doing nothing yet';
 
 /**
  * Every row `PluginSettingsTab` builds, in the order it builds them.
@@ -152,6 +152,7 @@ const FIRST_LOAD_NOTICE_TEXT = 'doing nothing yet';
  * own.
  */
 const EXPECTED_SETTING_NAMES = [
+  'Quick setup',
   'Should handle renames',
   'Should update file name aliases',
   'Should rename attachment folder',
@@ -219,7 +220,7 @@ beforeAll(async () => {
       app.workspace.leftSplit.collapse();
 
       /*
-       * Every notice the load put on screen, which on a fresh vault is the permanent first-load one. Removed
+       * Every notice the load put on screen, which on a fresh vault is the permanent first-run one. Removed
        * rather than waited out: it has no timeout to wait out. The settle below doubles as its repaint, so
        * this costs the closure no extra budget, and shots 1 and 2 assert the corner is clear afterwards.
        */
@@ -241,7 +242,7 @@ describe('desktop store screenshots', () => {
     expect(probe.settingNames).toEqual(expect.arrayContaining(EXPECTED_SETTING_NAMES));
 
     /*
-     * Nothing is toasting over the panel. Stricter than "not the first-load notice" on purpose: this frame
+     * Nothing is toasting over the panel. Stricter than "not the first-run notice" on purpose: this frame
      * is the settings tab and nothing else, so ANY notice in it is a frame the caption does not describe.
      */
     expect(probe.noticeText).toBe('');
@@ -255,8 +256,8 @@ describe('desktop store screenshots', () => {
     expect(probe.noticeText).toContain(RENAME_NOTICE_TEXT);
     expect(probe.linkTextAfter).toContain(RENAMED_LINK_TEXT);
 
-    // And the rename notice is the ONLY one — the first-load toast sat exactly where this one belongs.
-    expect(probe.noticeText).not.toContain(FIRST_LOAD_NOTICE_TEXT);
+    // And the rename notice is the ONLY one — the first-run toast sat exactly where this one belongs.
+    expect(probe.noticeText).not.toContain(FIRST_RUN_NOTICE_TEXT);
 
     /*
      * The rewritten link has to be BEHIND the notice, or the frame is a toast over an unrelated view and

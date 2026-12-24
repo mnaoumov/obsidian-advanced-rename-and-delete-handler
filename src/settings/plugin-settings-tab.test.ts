@@ -122,13 +122,15 @@ describe('PluginSettingsTab', () => {
     expect(headings(createTab())).toEqual(EXPECTED_HEADINGS);
   });
 
-  // The overlap banner is the one deliberate exception, and it has to be: Obsidian never calls `display()`
+  // Quick setup changes settings of several groups, so it belongs to none of them.
+  // The overlap banner is the other deliberate exception, and it has to be: Obsidian never calls `display()`
   // once the declarative definitions are non-empty, so a banner can only reach the tab as a row, and a row
   // inside a group would read as a setting of that group.
-  it('should put every row inside a group, leaving none loose at the top level but the overlap banner', () => {
-    const [banner, ...rest] = createTab().getSettingDefinitions();
+  it('should put every row inside a group, leaving none loose at the top level but the overlap banner and Quick setup', () => {
+    const [banner, quickSetup, ...rest] = createTab().getSettingDefinitions();
 
     expect(banner).not.toHaveProperty('items');
+    expect(quickSetup).toHaveProperty('name', 'Quick setup');
     for (const item of rest) {
       expect(item).toHaveProperty('items');
     }
@@ -325,7 +327,9 @@ function boundKeys(): unknown[] {
 function createMockSettingsComponent(settings = new PluginSettings()): PluginSettingsComponentBase<PluginSettings> {
   const validationMessages = Object.fromEntries(EXPECTED_PROPERTY_NAMES.map((name) => [name, '']));
   return strictProxy<PluginSettingsComponentBase<PluginSettings>>({
+    canUndoPreset: false,
     defaultSettings: new PluginSettings(),
+    getPresets: () => [{ description: 'Turns it on.', id: 'recommended', name: 'Recommended', settings: { shouldHandleRenames: true } }],
     on: vi.fn().mockReturnValue({ asyncEventSource: { offref: vi.fn() } }),
     revalidate: vi.fn(() => Promise.resolve(validationMessages)),
     saveToFile: vi.fn(() => noopAsync()),
@@ -477,7 +481,7 @@ function renderRows(tab: PluginSettingsTab): void {
 
 /**
  * Reads the names of the rows that are actual SETTINGS — every row inside a group, so the loose overlap
- * banner is left out.
+ * banner and `Quick setup` are left out.
  *
  * @param tab - The settings tab.
  * @returns The names.

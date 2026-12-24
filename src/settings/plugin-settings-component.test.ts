@@ -15,6 +15,7 @@ import {
   noop,
   noopAsync
 } from '@mnaoumov/typescript-lib/function';
+import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
 import { strictProxy } from '@mnaoumov/typescript-test-toolkit/strict-proxy';
 import { App } from 'obsidian-test-mocks/obsidian';
 import {
@@ -155,7 +156,46 @@ describe('PluginSettingsComponent', () => {
     expect(settings.treatAsAttachmentExtensions).toEqual(['.excalidraw.md', 'property:excalidraw-plugin']);
   });
 
-  // The first-load notice relies on this to show once, and nothing else in the plugin writes a missing file.
+  describe('the recommended preset', () => {
+    it('should turn on the handling, with deletions asking first and keeping to the attachment folder', async () => {
+      const component = await loadComponent({});
+
+      await component.applyPreset(ensureNonNullable(component.getPresets()[0]));
+
+      expect(component.getPresets()).toHaveLength(1);
+      expect(component.settings).toMatchObject({
+        attachmentDeletionConfirmationMode: 'always',
+        shouldDeleteOnlyAttachmentsInAttachmentFolder: true,
+        shouldHandleDeletions: true,
+        shouldHandleRenames: true,
+        shouldRenameAttachmentFolder: true,
+        shouldRescueSharedAttachments: true
+      });
+    });
+
+    it('should leave a setting it does not name alone', async () => {
+      const component = await loadComponent({ rescueAttachmentUsedByMultipleNotesMode: 'skip' });
+
+      await component.applyPreset(ensureNonNullable(component.getPresets()[0]));
+
+      expect(component.settings.rescueAttachmentUsedByMultipleNotesMode).toBe('skip');
+    });
+
+    // The list is what the user agrees to, so it has to use the words of the settings tab.
+    it('should list its changes in the words of the settings tab', async () => {
+      const component = await loadComponent({});
+
+      const changes = component.getPresetChanges(ensureNonNullable(component.getPresets()[0]));
+
+      expect(changes.map(({ name, newValueText, oldValueText }) => [name, oldValueText, newValueText])).toEqual(expect.arrayContaining([
+        ['Ask before deleting attachments', 'Never', 'Always'],
+        ['Should delete only attachments in the attachment folder', 'off', 'on'],
+        ['Should handle renames', 'off', 'on']
+      ]));
+    });
+  });
+
+  // The first-run notice relies on this to show once, and nothing else in the plugin writes a missing file.
   it('should leave a complete data.json behind when the first load finds none', async () => {
     await loadComponent(null);
 
@@ -163,7 +203,7 @@ describe('PluginSettingsComponent', () => {
     expect(saveData).toHaveBeenCalledWith(expect.objectContaining({ shouldHandleRenames: false }));
   });
 
-  // The first-load notice shows on this flag, so a file that is there but could not be read must not raise it.
+  // The first-run notice shows on this flag, so a file that is there but could not be read must not raise it.
   describe('isFirstInstall', () => {
     it('should be true when the first read finds no data.json', async () => {
       const component = await loadComponent(null);

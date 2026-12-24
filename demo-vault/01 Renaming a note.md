@@ -15,7 +15,7 @@ caption: Turn on rename handling (off by default)
 await require('/demoSetup.ts').changeSettings(app, { shouldHandleRenames: true, shouldRenameAttachmentFolder: true });
 ```
 
-Manual equivalent: turn on **Should handle renames** and **Should rename attachment folder** in this plugin's settings.
+Manual equivalent: turn on **Should handle renames** and **Should rename attachment folder** in this plugin's settings, or click **Use recommended settings** under **Quick setup**, which turns on both, together with shared attachments and deletions that ask first.
 
 ## Links follow the note
 

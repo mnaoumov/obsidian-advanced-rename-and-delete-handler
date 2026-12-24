@@ -80,10 +80,10 @@ const TARGET_NOTE_PATH = 'Screenshots/Chapter two.md';
 const RENAMED_TARGET_NOTE_PATH = 'Screenshots/Chapter two renamed.md';
 
 /**
- * The first-load notice, which every capture run meets and neither frame here wants.
+ * The first-run notice, which every capture run meets and neither frame here wants.
  *
- * `FirstLoadNoticeComponent` speaks once per vault, when there is no `data.json` to read — which is every
- * run of this suite, because a capture always starts on a temporary vault. It is shown `isPermanent`, so
+ * `FirstRunNoticeComponent` speaks once per vault, when there is no `data.json` to read — which is every
+ * run of this suite, because a capture always starts on a temporary vault. It never hides by itself, so
  * unlike the rename notice it never clears itself.
  *
  * **On a phone it does not merely overlap a corner, it DISPLACES the layout, which is why the desktop copy's
@@ -94,9 +94,9 @@ const RENAMED_TARGET_NOTE_PATH = 'Screenshots/Chapter two renamed.md';
  * below it, and black, under a caption promising a link that follows a rename. A 900-pixel-wide frame has no
  * corner to spare.
  *
- * So `beforeAll` dismisses it, exactly as clicking it would, and both shots assert it did not come back.
+ * So `beforeAll` removes it, and both shots assert it did not come back.
  */
-const FIRST_LOAD_NOTICE_TEXT = 'doing nothing yet';
+const FIRST_RUN_NOTICE_TEXT = 'doing nothing yet';
 
 const IMAGES_DIRECTORY = join(process.cwd(), 'images', 'screenshots');
 
@@ -156,7 +156,7 @@ beforeAll(async () => {
       const SETTLE_DELAY_IN_MILLISECONDS = 1000;
 
       /*
-       * Every notice the load put on screen, which on a fresh vault is the permanent first-load one. Removed
+       * Every notice the load put on screen, which on a fresh vault is the permanent first-run one. Removed
        * rather than waited out: it has no timeout to wait out. The settle below doubles as its repaint, so
        * this costs the closure no extra budget, and both shots assert the frame is clear afterwards.
        */
@@ -177,7 +177,7 @@ describe('mobile store screenshots', () => {
     expect(probe.settingNames).toContain('Should handle renames');
 
     /*
-     * Nothing is toasting over the panel. Stricter than "not the first-load notice" on purpose: this frame is
+     * Nothing is toasting over the panel. Stricter than "not the first-run notice" on purpose: this frame is
      * the settings tab and nothing else, so ANY notice in it is a frame the caption does not describe.
      */
     expect(probe.noticeText).toBe('');
@@ -190,8 +190,8 @@ describe('mobile store screenshots', () => {
     expect(probe.noticeText).toContain('Updated');
     expect(probe.linkTextAfter).toContain('renamed');
 
-    // And the rename notice is the ONLY one — the first-load toast stacked directly under it in this frame.
-    expect(probe.noticeText).not.toContain(FIRST_LOAD_NOTICE_TEXT);
+    // And the rename notice is the ONLY one — the first-run toast stacked directly under it in this frame.
+    expect(probe.noticeText).not.toContain(FIRST_RUN_NOTICE_TEXT);
 
     /*
      * The rewritten link has to be BEHIND the notice, or the frame is a toast over nothing and the caption is
