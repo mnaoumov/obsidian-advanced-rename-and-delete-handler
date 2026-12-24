@@ -21,23 +21,6 @@ interface PluginSettingsComponentConstructorParams {
 }
 
 export class PluginSettingsComponent extends PluginSettingsComponentBase<PluginSettings> {
-  /**
-   * Whether the first read of the settings found no `data.json` at all.
-   *
-   * The only trace a first run leaves: the library writes `data.json` only once a setting is saved, so a
-   * vault with no file has never had this plugin's settings touched. That is a fresh install — or an upgrade
-   * from a version whose defaults did things, by a user who never changed one, and whose behavior the
-   * current no-op defaults just switched off. The two are indistinguishable from here, which is why the
-   * answer is to tell both of them rather than to guess.
-   *
-   * @returns `true` when the first read found nothing, `false` once a file was there to read.
-   */
-  public get wasDataFileMissingOnInitialLoad(): boolean {
-    return this._wasDataFileMissingOnInitialLoad;
-  }
-
-  private _wasDataFileMissingOnInitialLoad = false;
-
   private readonly app: App;
 
   public constructor(params: PluginSettingsComponentConstructorParams) {
@@ -83,24 +66,6 @@ export class PluginSettingsComponent extends PluginSettingsComponentBase<PluginS
   }
 
   /**
-   * Loads the settings, noting on the first load whether there was a `data.json` to load.
-   *
-   * The base reads the file itself and keeps no record of finding nothing, so the first load reads it once
-   * more beforehand. A later reload — an external change to `data.json` — answers a different question and
-   * is left alone.
-   *
-   * @param isInitialLoad - Whether the settings are being loaded for the first time.
-   * @returns A {@link Promise} that resolves when the settings are loaded.
-   */
-  public override async loadFromFile(isInitialLoad: boolean): Promise<void> {
-    if (isInitialLoad) {
-      this._wasDataFileMissingOnInitialLoad = isMissing(await this.dataHandler.loadData());
-    }
-
-    await super.loadFromFile(isInitialLoad);
-  }
-
-  /**
    * Keeps a settings record from before {@link PluginSettings.shouldDeleteEmptyNoteFolders} existed doing what it did.
    *
    * Such a record that deletes empty folders at all also deleted the folder a deleted note left empty, so it loads
@@ -135,13 +100,3 @@ export class PluginSettingsComponent extends PluginSettingsComponentBase<PluginS
 }
 
 const EMPTY_NOTE_FOLDERS_PROPERTY_NAME: keyof PluginSettings = 'shouldDeleteEmptyNoteFolders';
-
-/**
- * Whether a `loadData` result means there is no `data.json` — which is how the library itself reads it.
- *
- * @param data - What `loadData` returned.
- * @returns `true` when there is nothing stored.
- */
-function isMissing(data: unknown): boolean {
-  return data === undefined || data === null;
-}

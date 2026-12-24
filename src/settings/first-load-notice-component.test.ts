@@ -2,9 +2,13 @@ import type { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/pl
 import type { App as AppOriginal } from 'obsidian';
 import type { Mock } from 'vitest';
 
-import { noopAsync } from '@mnaoumov/typescript-lib/function';
+import {
+  noop,
+  noopAsync
+} from '@mnaoumov/typescript-lib/function';
 import { castTo } from '@mnaoumov/typescript-lib/object-utils';
 import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
+import { waitForAllAsyncOperations } from '@mnaoumov/typescript-test-toolkit/async-operation-tracking';
 import { strictProxy } from '@mnaoumov/typescript-test-toolkit/strict-proxy';
 import { App } from 'obsidian-test-mocks/obsidian';
 import {
@@ -80,19 +84,50 @@ describe('FirstLoadNoticeComponent', () => {
       expect(showNotice).not.toHaveBeenCalled();
     });
   });
+
+  // A failed read never completes the wait. Awaiting it kept Obsidian waiting for this plugin forever.
+  it('should not hold the load while the first read has not completed', () => {
+    let completeFirstRead: () => void = noop;
+    const component = createComponent({
+      isFirstInstall: false,
+      whenLoadedFromFile: () =>
+        new Promise<void>((resolve) => {
+          completeFirstRead = resolve;
+        })
+    });
+
+    // Nothing asynchronous is left in the load itself.
+    expect(component.loadWithPromises()).toBeNull();
+    expect(showNotice).not.toHaveBeenCalled();
+
+    // The test setup waits for every pending operation before the next test.
+    completeFirstRead();
+  });
+
+  it('should not show a notice when the plugin is unloaded before the first read completes', async () => {
+    const component = createComponent({ isFirstInstall: true, whenLoadedFromFile: () => noopAsync() });
+    component.load();
+    component.unload();
+    // The notice is shown beside the load, not in it.
+    await waitForAllAsyncOperations();
+
+    expect(showNotice).not.toHaveBeenCalled();
+  });
 });
 
-async function loadComponent(wasDataFileMissingOnInitialLoad: boolean): Promise<void> {
-  const component = new FirstLoadNoticeComponent({
+function createComponent(pluginSettingsComponent: Pick<PluginSettingsComponent, 'isFirstInstall' | 'whenLoadedFromFile'>): FirstLoadNoticeComponent {
+  return new FirstLoadNoticeComponent({
     app,
     pluginId: PLUGIN_ID,
     pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice }),
-    pluginSettingsComponent: strictProxy<PluginSettingsComponent>({
-      wasDataFileMissingOnInitialLoad,
-      whenLoadedFromFile: () => noopAsync()
-    })
+    pluginSettingsComponent: strictProxy<PluginSettingsComponent>(pluginSettingsComponent)
   });
-  await component.loadWithPromises();
+}
+
+async function loadComponent(isFirstInstall: boolean): Promise<void> {
+  createComponent({ isFirstInstall, whenLoadedFromFile: () => noopAsync() }).load();
+  // The notice is shown beside the load, not in it.
+  await waitForAllAsyncOperations();
 }
 
 function noticeMessage(): DocumentFragment {

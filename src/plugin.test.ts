@@ -95,10 +95,10 @@ vi.mock('./settings/plugin-settings-component.ts', async () => {
   const { PluginSettings } = await vi.importActual<typeof import('./settings/plugin-settings.ts')>('./settings/plugin-settings.ts');
   const { noopAsync } = await vi.importActual<typeof import('@mnaoumov/typescript-lib/function')>('@mnaoumov/typescript-lib/function');
   class PluginSettingsComponent extends Component {
-    public settings = new PluginSettings();
-
     // A `data.json` is present, so the first-load notice stays quiet; its own suite covers the other case.
-    public wasDataFileMissingOnInitialLoad = false;
+    public isFirstInstall = false;
+
+    public settings = new PluginSettings();
 
     public editAndSave(editor: (settings: unknown) => unknown): Promise<void> {
       return Promise.resolve(editor(this.settings)).then(() => undefined);

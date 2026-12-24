@@ -20,6 +20,7 @@ import type { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/pl
 import type { App } from 'obsidian';
 
 import { ComponentEx } from '@mnaoumov/obsidian-lib/components/component-ex';
+import { invokeAsyncSafely } from '@mnaoumov/typescript-lib/async';
 
 import type { PluginSettingsComponent } from './plugin-settings-component.ts';
 
@@ -44,21 +45,14 @@ export class FirstLoadNoticeComponent extends ComponentEx {
     this.pluginSettingsComponent = params.pluginSettingsComponent;
   }
 
-  public override async onloadAsync(): Promise<void> {
-    await super.onloadAsync();
-
-    // The flag is set by the settings component's first read, which is still in flight when this loads.
-    await this.pluginSettingsComponent.whenLoadedFromFile();
-    if (!this.pluginSettingsComponent.wasDataFileMissingOnInitialLoad) {
-      return;
-    }
-
-    /*
-     * Permanent: it has to survive the moment it appears, which on a cold start is before the user is looking,
-     * and it is shown at most once per vault. The button is what a user acts on, and clicking it also dismisses
-     * the notice.
-     */
-    this.pluginNoticeComponent.showNotice(this.createMessage(), { isPermanent: true });
+  /**
+   * Starts the wait for the first read of the settings without holding the plugin's load on it.
+   *
+   * A read that failed never completes that wait, so awaiting it here would leave the plugin loading forever.
+   */
+  public override onload(): void {
+    super.onload();
+    invokeAsyncSafely(() => this.showOnFirstInstall());
   }
 
   private createMessage(): DocumentFragment {
@@ -78,5 +72,20 @@ export class FirstLoadNoticeComponent extends ComponentEx {
         });
       });
     });
+  }
+
+  private async showOnFirstInstall(): Promise<void> {
+    // The flag is set by the settings component's first read, which is still in flight when this loads.
+    await this.pluginSettingsComponent.whenLoadedFromFile();
+    if (this.isUnloaded() || !this.pluginSettingsComponent.isFirstInstall) {
+      return;
+    }
+
+    /*
+     * Permanent: it has to survive the moment it appears, which on a cold start is before the user is looking,
+     * and it is shown at most once per vault. The button is what a user acts on, and clicking it also dismisses
+     * the notice.
+     */
+    this.pluginNoticeComponent.showNotice(this.createMessage(), { isPermanent: true });
   }
 }
