@@ -53,6 +53,12 @@ interface PluginLoadedPayloadLike {
   readonly pluginId: string;
 }
 
+interface UnreadableProbeResult {
+  readonly customizedText: string;
+  readonly isFirstLoadNoticeShown: boolean;
+  readonly textAfterLoad: string;
+}
+
 let originalSettings: PluginSettingsSnapshot;
 
 beforeAll(async () => {
@@ -63,8 +69,8 @@ afterAll(async () => {
   await writePluginSettings(originalSettings);
 });
 
-describe('Loading into a vault with no data.json for this plugin', () => {
-  it('says once that the plugin does nothing yet, opens its settings from the notice, and writes the file', async () => {
+describe('The first-load notice', () => {
+  it('says once in a vault with no data.json that the plugin does nothing yet, opens its settings from the notice, and writes the file', async () => {
     const result = await evalInObsidian({
       async callback({
         app,
@@ -168,5 +174,99 @@ describe('Loading into a vault with no data.json for this plugin', () => {
     expect(result.openedTabId).toBe(PLUGIN_ID);
     expect(result.doesDataFileExistAfter).toBe(true);
     expect(result.isNoticeShownAgainOnReload).toBe(false);
+  });
+
+  /*
+   * Issue #18: a `data.json` that is there but cannot be read used to be taken for a missing one, so the plugin saved
+   * its defaults over it and showed this notice. The adapter fails the way Obsidian's own does for a locked file:
+   * `read` and `stat` reject, while `exists` answers `false`.
+   */
+  it('stays quiet and leaves the file alone when data.json is there but cannot be read', async () => {
+    const result = await evalInObsidian({
+      async callback({
+        app,
+        lib: { waitUntil },
+        noticeText,
+        pluginId,
+        timeoutInMilliseconds
+      }): Promise<UnreadableProbeResult> {
+        const dataPath = `${app.vault.configDir}/plugins/${pluginId}/data.json`;
+        const adapter = app.vault.adapter;
+        const storedText = await adapter.read(dataPath);
+        const customizedText = JSON.stringify({ shouldHandleDeletions: true, shouldHandleRenames: true });
+        const originalMethods = {
+          exists: adapter.exists,
+          read: adapter.read,
+          stat: adapter.stat
+        };
+
+        function hasNotice(text: string): boolean {
+          return [...document.querySelectorAll<HTMLElement>('.notice')].some((noticeEl) => noticeEl.textContent.includes(text));
+        }
+
+        function closeNotices(): void {
+          for (const noticeEl of document.querySelectorAll<HTMLElement>('.notice')) {
+            noticeEl.click();
+          }
+        }
+
+        function failWhenDataFile(path: string): void {
+          if (path === dataPath) {
+            throw new Error('EPERM: operation not permitted');
+          }
+        }
+
+        await app.plugins.disablePlugin(pluginId);
+        closeNotices();
+        await waitUntil({
+          message: 'the earlier notices are gone',
+          predicate: () => !hasNotice(noticeText),
+          timeoutInMilliseconds
+        });
+
+        try {
+          await adapter.write(dataPath, customizedText);
+          Object.assign(adapter, {
+            async exists(path: string, isCaseSensitive?: boolean): Promise<boolean> {
+              return path !== dataPath && await originalMethods.exists.call(adapter, path, isCaseSensitive);
+            },
+            async read(path: string): Promise<string> {
+              failWhenDataFile(path);
+              return await originalMethods.read.call(adapter, path);
+            },
+            async stat(path: string): ReturnType<typeof adapter.stat> {
+              failWhenDataFile(path);
+              return await originalMethods.stat.call(adapter, path);
+            }
+          });
+
+          // The load fails on purpose, and whether Obsidian passes that on is not what this pins.
+          await app.plugins.enablePlugin(pluginId).catch(() => false);
+          await waitUntil({
+            message: 'the notice about the unreadable settings file',
+            predicate: () => hasNotice('could not be read'),
+            timeoutInMilliseconds
+          });
+          const isFirstLoadNoticeShown = hasNotice(noticeText);
+          const textAfterLoad = await originalMethods.read.call(adapter, dataPath);
+
+          return { customizedText, isFirstLoadNoticeShown, textAfterLoad };
+        } finally {
+          Object.assign(adapter, originalMethods);
+          await app.plugins.disablePlugin(pluginId);
+          await adapter.write(dataPath, storedText);
+          closeNotices();
+          await app.plugins.enablePlugin(pluginId);
+        }
+      },
+      input: {
+        noticeText: NOTICE_TEXT,
+        pluginId: PLUGIN_ID,
+        timeoutInMilliseconds: WAIT_TIMEOUT_IN_MILLISECONDS
+      }
+    });
+
+    expect(result.isFirstLoadNoticeShown).toBe(false);
+    expect(result.textAfterLoad).toBe(result.customizedText);
   });
 });

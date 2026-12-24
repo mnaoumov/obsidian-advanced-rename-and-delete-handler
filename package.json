@@ -60,8 +60,8 @@
     "@astrojs/starlight": "^0.43.4",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
-    "@mnaoumov/obsidian-dev-toolkit": "^18.0.0",
-    "@mnaoumov/typescript-dev-toolkit": "^15.7.0",
+    "@mnaoumov/obsidian-dev-toolkit": "^19.1.0",
+    "@mnaoumov/typescript-dev-toolkit": "^16.0.0",
     "@mnaoumov/typescript-test-toolkit": "^1.2.0",
     "@obsidian-typings/obsidian-public-latest": "^6.69.0",
     "@resvg/resvg-js": "^2.6.2",
@@ -82,12 +82,12 @@
     "obsidian-integration-testing": "^19.0.0",
     "obsidian-test-mocks": "^9.0.0",
     "satori": "^0.67.1",
-    "satteri": "^0.11.7",
+    "satteri": "^0.12.0",
     "sharp": "^0.35.6",
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@mnaoumov/obsidian-lib": "^14.1.0",
+    "@mnaoumov/obsidian-lib": "^15.0.0",
     "@mnaoumov/typescript-lib": "^4.2.1",
     "yaml": "^2.9.1"
   },

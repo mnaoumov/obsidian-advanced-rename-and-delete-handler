@@ -11,13 +11,16 @@
  * make the mechanism acceptable.
  *
  * A first run cannot tell that user apart from a fresh install — both show up as a missing `data.json` — so it
- * tells both. Then it writes the file, which is what makes "once" true: the next load finds settings to read.
+ * tells both. "Once" is the library's doing: its first load writes the full default record when there is no
+ * `data.json`, so the next load finds settings to read. This component must never write the file itself. A read
+ * that failed can look like a missing file, and a write on that answer replaces the user's saved settings.
  */
 
 import type { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/plugin-notice-component';
 import type { App } from 'obsidian';
 
 import { ComponentEx } from '@mnaoumov/obsidian-lib/components/component-ex';
+import { invokeAsyncSafely } from '@mnaoumov/typescript-lib/async';
 
 import type { PluginSettingsComponent } from './plugin-settings-component.ts';
 
@@ -42,23 +45,14 @@ export class FirstLoadNoticeComponent extends ComponentEx {
     this.pluginSettingsComponent = params.pluginSettingsComponent;
   }
 
-  public override async onloadAsync(): Promise<void> {
-    await super.onloadAsync();
-
-    // The flag is set by the settings component's first read, which is still in flight when this loads.
-    await this.pluginSettingsComponent.whenLoadedFromFile();
-    if (!this.pluginSettingsComponent.wasDataFileMissingOnInitialLoad) {
-      return;
-    }
-
-    /*
-     * Permanent: it has to survive the moment it appears, which on a cold start is before the user is looking,
-     * and it is shown at most once per vault. The button is what a user acts on, and clicking it also dismisses
-     * the notice.
-     */
-    this.pluginNoticeComponent.showNotice(this.createMessage(), { isPermanent: true });
-
-    await this.pluginSettingsComponent.ensureDataFileExists();
+  /**
+   * Starts the wait for the first read of the settings without holding the plugin's load on it.
+   *
+   * A read that failed never completes that wait, so awaiting it here would leave the plugin loading forever.
+   */
+  public override onload(): void {
+    super.onload();
+    invokeAsyncSafely(() => this.showOnFirstInstall());
   }
 
   private createMessage(): DocumentFragment {
@@ -78,5 +72,20 @@ export class FirstLoadNoticeComponent extends ComponentEx {
         });
       });
     });
+  }
+
+  private async showOnFirstInstall(): Promise<void> {
+    // The flag is set by the settings component's first read, which is still in flight when this loads.
+    await this.pluginSettingsComponent.whenLoadedFromFile();
+    if (this.isUnloaded() || !this.pluginSettingsComponent.isFirstInstall) {
+      return;
+    }
+
+    /*
+     * Permanent: it has to survive the moment it appears, which on a cold start is before the user is looking,
+     * and it is shown at most once per vault. The button is what a user acts on, and clicking it also dismisses
+     * the notice.
+     */
+    this.pluginNoticeComponent.showNotice(this.createMessage(), { isPermanent: true });
   }
 }
