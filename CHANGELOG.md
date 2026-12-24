@@ -2,11 +2,23 @@
 
 ## 3.9.0
 
+> [!WARNING]
+> **Your settings may have been reset to the defaults by an earlier version.** In 3.8.1 and earlier, when Obsidian could not read this plugin's `data.json`, for example on a busy vault, the plugin could save its defaults over your settings without telling you. This release stops that, but it cannot bring back settings that were already lost.
+>
+> If you had changed the settings, check these four in the plugin's settings tab. All of them are off by default:
+>
+> 1. `Should handle renames`
+> 2. `Should rename attachment folder`
+> 3. `Should handle deletions`
+> 4. `Should rescue shared attachments`
+>
+> If they were reset, restore `data.json` in the plugin's folder (`.obsidian/plugins/advanced-rename-and-delete-handler/`) from a backup, or from the version history of `Obsidian Sync` if you sync plugin settings. Without a copy, set them again by hand, or click **Use recommended settings** under **Quick setup** at the top of the settings tab.
+
 This release has 1 new feature, 1 fix and 1 documentation change.
 
 ### New
 
-- Plugin overwrote my saved settings with its defaults, and those defaults leave attachments behind ([#18](https://github.com/mnaoumov/obsidian-advanced-rename-and-delete-handler/issues/18))
+- Turn on the recommended settings in one click, from the first-run notice or from **Quick setup** in the settings tab ([#18](https://github.com/mnaoumov/obsidian-advanced-rename-and-delete-handler/issues/18))
 
 ### Fixed
 
