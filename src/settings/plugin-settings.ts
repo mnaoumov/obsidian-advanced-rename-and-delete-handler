@@ -42,6 +42,17 @@ export enum RescueAttachmentUsedByMultipleNotesMode {
   Skip = 'skip'
 }
 
+/**
+ * What the settings tab, and the list of changes a preset makes, call each {@link AttachmentDeletionConfirmationMode}.
+ */
+export const ATTACHMENT_DELETION_CONFIRMATION_MODE_LABELS: Readonly<Record<AttachmentDeletionConfirmationMode, string>> = {
+  /* eslint-disable perfectionist/sort-objects -- The dropdown offers them in this order. */
+  [AttachmentDeletionConfirmationMode.Never]: 'Never',
+  [AttachmentDeletionConfirmationMode.WhenMoreThanThreshold]: 'When more than the threshold',
+  [AttachmentDeletionConfirmationMode.Always]: 'Always'
+  /* eslint-enable perfectionist/sort-objects -- The dropdown offers them in this order. */
+};
+
 const DEFAULT_ATTACHMENT_DELETION_CONFIRMATION_THRESHOLD = 10;
 
 export class PluginSettings {

@@ -7,6 +7,7 @@ import type { PluginApiDeclaration } from '@mnaoumov/obsidian-lib/plugin/plugin-
 import { OpenBugReportCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-bug-report-command-handler';
 import { OpenDemoVaultCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-demo-vault-command-handler';
 import { CaseInsensitiveFileIndexComponent } from '@mnaoumov/obsidian-lib/components/case-insensitive-file-index-component';
+import { FirstRunNoticeComponent } from '@mnaoumov/obsidian-lib/components/first-run-notice-component';
 import { PluginConflictSeverity } from '@mnaoumov/obsidian-lib/components/plugin-gate-component';
 import { PluginSettingsTabComponent } from '@mnaoumov/obsidian-lib/components/plugin-settings-tab-component';
 import { RmdirGuardComponent } from '@mnaoumov/obsidian-lib/components/rmdir-guard-component';
@@ -37,7 +38,7 @@ import { RenameDeleteHandlerComponent } from './rename-delete-handler/rename-del
 import { RenameBatchComponent } from './rename/rename-batch-component.ts';
 import { RescuePathResolver } from './rescue/rescue-path-resolver.ts';
 import { SettingsPathWarner } from './settings-paths/settings-path-warner.ts';
-import { FirstLoadNoticeComponent } from './settings/first-load-notice-component.ts';
+import { createFirstRunNoticeMessage } from './settings/first-run-notice-message.ts';
 import { PluginSettingsComponent as PluginSettingsComponentImpl } from './settings/plugin-settings-component.ts';
 import { PluginSettingsTab } from './settings/plugin-settings-tab.ts';
 
@@ -212,8 +213,9 @@ export class Plugin extends PluginBase {
     this.addChild(new RmdirGuardComponent(this.app));
 
     this.addChild(
-      new FirstLoadNoticeComponent({
+      new FirstRunNoticeComponent({
         app: this.app,
+        message: createFirstRunNoticeMessage(),
         pluginId: this.manifest.id,
         pluginNoticeComponent: this.pluginNoticeComponent,
         pluginSettingsComponent

@@ -14,12 +14,12 @@ Makes links, attachments and folders follow a note when you rename, move or dele
 - Attachments travel with the note that owns them, folder and all.
 - Deleting a note can clean up its own attachments and the folders left empty, never a file another note still uses.
 - Paths Obsidian never updates are looked after too: HTML paths, Bases filters and plain paths in properties.
-- Nothing changes until you turn it on, and the plugin can be confined to part of the vault.
+- Nothing changes until you turn it on, which takes one click, and the plugin can be confined to part of the vault.
 
 ## Quick start
 
 1. Install the plugin from [the official Community Plugins repository](https://community.obsidian.md/plugins/advanced-rename-and-delete-handler) and enable it.
-2. Open the plugin's settings and switch on **Should handle renames**, and **Should rename attachment folder** if your notes keep their attachments in a folder of their own. Every behavior is off by default, and a fresh install says so once.
+2. Click **Use recommended settings** in the notice a fresh install shows, or later in **Quick setup** at the top of the plugin's settings. Every behavior is off by default. The recommended settings turn on renames, attachment folders, shared attachments and deletions that ask first. To choose your own, switch on what you need.
 3. Rename or move a note: the links to it and its attachments follow.
 
 The documentation is an interactive demo vault, with buttons that perform the rename or the deletion and then print the vault as a tree. You can open it by:

@@ -1,6 +1,8 @@
 import type { DataHandler } from '@mnaoumov/obsidian-lib/data-handler';
 import type { PathOrAbstractFile } from '@mnaoumov/obsidian-lib/file-system';
 import type { PluginEventSource } from '@mnaoumov/obsidian-lib/plugin/plugin-event-source';
+import type { SettingsPreset } from '@mnaoumov/obsidian-lib/settings-presets';
+import type { StringKeys } from '@mnaoumov/typescript-lib/type';
 import type { GenericObject } from '@mnaoumov/typescript-lib/type-guards';
 import type { App } from 'obsidian';
 
@@ -12,7 +14,11 @@ import {
 import { pathsValidator } from '@mnaoumov/obsidian-lib/path-settings';
 
 import { EmptyFolderBehavior } from '../rename-delete-handler/rename-delete-handler-component.ts';
-import { PluginSettings } from './plugin-settings.ts';
+import {
+  ATTACHMENT_DELETION_CONFIRMATION_MODE_LABELS,
+  AttachmentDeletionConfirmationMode,
+  PluginSettings
+} from './plugin-settings.ts';
 
 interface PluginSettingsComponentConstructorParams {
   readonly app: App;
@@ -30,6 +36,31 @@ export class PluginSettingsComponent extends PluginSettingsComponentBase<PluginS
       pluginSettingsClass: PluginSettings
     });
     this.app = params.app;
+  }
+
+  /**
+   * Offers one preset, which the first-run notice and the `Quick setup` row apply.
+   *
+   * The defaults do nothing on purpose (see {@link PluginSettings.shouldHandleRenames}), so this is how a new user
+   * gets the behavior the plugin is for in one click. It turns deletions on only together with the two settings that
+   * keep them careful: nothing outside the note's attachment folder is deleted, and the user is always asked first.
+   *
+   * @returns The preset.
+   */
+  public override getPresets(): readonly SettingsPreset<PluginSettings>[] {
+    return [{
+      description: 'Links and attachments follow a renamed or moved note, an attachment another note still uses moves to that note, and deleting a note asks before it deletes the attachments only that note used.',
+      id: 'recommended',
+      name: 'Recommended',
+      settings: {
+        attachmentDeletionConfirmationMode: AttachmentDeletionConfirmationMode.Always,
+        shouldDeleteOnlyAttachmentsInAttachmentFolder: true,
+        shouldHandleDeletions: true,
+        shouldHandleRenames: true,
+        shouldRenameAttachmentFolder: true,
+        shouldRescueSharedAttachments: true
+      }
+    }];
   }
 
   /**
@@ -63,6 +94,39 @@ export class PluginSettingsComponent extends PluginSettingsComponentBase<PluginS
       attachmentExtensions: this.settings.treatAsAttachmentExtensions,
       pathOrFile
     });
+  }
+
+  /**
+   * Names a setting the way the settings tab does, in the list of changes a preset makes.
+   *
+   * @param propertyName - The property name.
+   * @returns The name.
+   */
+  protected override getSettingDisplayName(propertyName: StringKeys<PluginSettings>): string {
+    switch (propertyName) {
+      case 'attachmentDeletionConfirmationMode': {
+        return 'Ask before deleting attachments';
+      }
+      case 'shouldDeleteOnlyAttachmentsInAttachmentFolder': {
+        return 'Should delete only attachments in the attachment folder';
+      }
+      default: {
+        return super.getSettingDisplayName(propertyName);
+      }
+    }
+  }
+
+  /**
+   * Shows a value the way the settings tab does, in the list of changes a preset makes.
+   *
+   * @param propertyName - The property name.
+   * @param value - The value.
+   * @returns The text.
+   */
+  protected override getSettingValueText(propertyName: StringKeys<PluginSettings>, value: unknown): string {
+    return propertyName === 'attachmentDeletionConfirmationMode'
+      ? ATTACHMENT_DELETION_CONFIRMATION_MODE_LABELS[value as AttachmentDeletionConfirmationMode]
+      : super.getSettingValueText(propertyName, value);
   }
 
   /**

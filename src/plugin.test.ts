@@ -8,6 +8,7 @@ import type {
   PluginManifest
 } from 'obsidian';
 
+import { FirstRunNoticeComponent } from '@mnaoumov/obsidian-lib/components/first-run-notice-component';
 import { PluginConflictSeverity } from '@mnaoumov/obsidian-lib/components/plugin-gate-component';
 import { PluginSettingsTabComponent } from '@mnaoumov/obsidian-lib/components/plugin-settings-tab-component';
 import { RmdirGuardComponent } from '@mnaoumov/obsidian-lib/components/rmdir-guard-component';
@@ -95,7 +96,7 @@ vi.mock('./settings/plugin-settings-component.ts', async () => {
   const { PluginSettings } = await vi.importActual<typeof import('./settings/plugin-settings.ts')>('./settings/plugin-settings.ts');
   const { noopAsync } = await vi.importActual<typeof import('@mnaoumov/typescript-lib/function')>('@mnaoumov/typescript-lib/function');
   class PluginSettingsComponent extends Component {
-    // A `data.json` is present, so the first-load notice stays quiet; its own suite covers the other case.
+    // A `data.json` is present, so the first-run notice stays quiet; its own suite covers the other case.
     public isFirstInstall = false;
 
     public settings = new PluginSettings();
@@ -142,8 +143,6 @@ import { PluginDependentsComponent } from './plugin-api/plugin-dependents-compon
 import { Plugin } from './plugin.ts';
 // eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { RescueDecisionScope } from './rescue/rescue-decision-scope.ts';
-// eslint-disable-next-line import-x/first -- vi.mock must precede imports.
-import { FirstLoadNoticeComponent } from './settings/first-load-notice-component.ts';
 // eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { PluginSettingsComponent } from './settings/plugin-settings-component.ts';
 // eslint-disable-next-line import-x/first -- vi.mock must precede imports.
@@ -296,14 +295,14 @@ describe('Plugin', () => {
       plugin.unload();
     });
 
-    it('should add the first-load notice and the dependents tracker', async () => {
+    it('should add the first-run notice and the dependents tracker', async () => {
       const plugin = new Plugin(createConfiguredApp(), PLUGIN_MANIFEST);
       const addChildSpy = vi.spyOn(plugin, 'addChild');
 
       await plugin.onload();
 
       const addedChildren = addChildSpy.mock.calls.map((call) => call[0]);
-      expect(addedChildren.some((child) => child instanceof FirstLoadNoticeComponent)).toBe(true);
+      expect(addedChildren.some((child) => child instanceof FirstRunNoticeComponent)).toBe(true);
       expect(addedChildren.some((child) => child instanceof PluginDependentsComponent)).toBe(true);
       plugin.unload();
     });

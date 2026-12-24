@@ -14,7 +14,7 @@ Welcome to the [Advanced Rename and Delete Handler](https://github.com/mnaoumov/
 
 Renaming a note in Obsidian updates the links pointing at it, but stops there: the attachments that belonged to that note stay where they were, and deleting a note leaves its attachments behind as orphans. This plugin takes over renaming and deleting for the whole vault, so files travel with the note they belong to and nothing is left stranded.
 
-It does that only once you ask it to. A fresh install changes nothing — the notice the plugin shows on its first load says so — and each page below starts by turning on the behavior it shows.
+It does that only once you ask it to. A fresh install changes nothing. The notice the plugin shows the first time says so, and its **Use recommended settings** button turns on what most vaults need in one click. The same button is under **Quick setup** at the top of the plugin's settings, with an **Undo** next to it afterwards. Each page below starts by turning on just the behavior it shows.
 
 %% docs-site: vault-only %%
 
