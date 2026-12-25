@@ -4,7 +4,6 @@ import type {
 } from '@mnaoumov/obsidian-lib/components/plugin-gate-component';
 import type { PluginApiDeclaration } from '@mnaoumov/obsidian-lib/plugin/plugin-api';
 
-import { OpenBugReportCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-bug-report-command-handler';
 import { OpenDemoVaultCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-demo-vault-command-handler';
 import { CaseInsensitiveFileIndexComponent } from '@mnaoumov/obsidian-lib/components/case-insensitive-file-index-component';
 import { FirstRunNoticeComponent } from '@mnaoumov/obsidian-lib/components/first-run-notice-component';
@@ -123,6 +122,10 @@ const RENAME_DELETE_HANDLER_OWNERS: readonly RenameDeleteHandlerOwner[] = [
 export class Plugin extends PluginBase {
   private pluginApi: null | PluginApiImpl = null;
 
+  protected override getGitHubRepo(): string {
+    return 'mnaoumov/obsidian-advanced-rename-and-delete-handler';
+  }
+
   /**
    * Declares the API for the base to publish, once `onloadImpl` has built it.
    *
@@ -233,6 +236,7 @@ export class Plugin extends PluginBase {
 
     this.addChild(
       new PluginSettingsTabComponent({
+        commandHandlerComponent: this.commandHandlerComponent,
         gitHubRepo: 'mnaoumov/obsidian-advanced-rename-and-delete-handler',
         plugin: this,
         pluginSettingsTab: new PluginSettingsTab({
@@ -329,11 +333,6 @@ export class Plugin extends PluginBase {
         app: this.app,
         pluginNoticeComponent: this.pluginNoticeComponent,
         pluginSettingsComponent
-      }),
-      new OpenBugReportCommandHandler({
-        app: this.app,
-        gitHubRepo: 'mnaoumov/obsidian-advanced-rename-and-delete-handler',
-        pluginId: this.manifest.id
       }),
       new OpenDemoVaultCommandHandler({
         app: this.app,
