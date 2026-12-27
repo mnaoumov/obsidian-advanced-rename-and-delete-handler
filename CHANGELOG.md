@@ -14,7 +14,7 @@ This release has 1 new feature, 1 fix and 2 documentation changes. 4 maintenance
 
 ### Documentation
 
-- Add an option to automatically delete empty parent folders after moving an attachment folder. ([#19](https://github.com/mnaoumov/obsidian-advanced-rename-and-delete-handler/issues/19))
+- The existing option that deletes the empty folders left after a move, **Empty folder behavior: Delete with empty parents**, is easier to find: it has its own **Empty folders** section in the settings, and the page about renaming and moving notes describes it ([#19](https://github.com/mnaoumov/obsidian-advanced-rename-and-delete-handler/issues/19))
 - **changelog:** warn that earlier versions may have reset the settings ([#18](https://github.com/mnaoumov/obsidian-advanced-rename-and-delete-handler/issues/18))
 
 ## 3.9.0
