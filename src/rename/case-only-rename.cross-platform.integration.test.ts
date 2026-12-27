@@ -17,12 +17,13 @@ import {
 } from '../settings/settings-snapshot.integration-helper.ts';
 
 /*
- * A case-only rename on a case-insensitive file system. The handler used to move each file to `__temp__<name>`,
+ * A case-only rename. The handler used to move each file to `__temp__<name>`,
  * rewrite every link to that name, and rename it back through a job queued behind every other file, so in a folder of
- * many files links stayed on temporary names for the whole run. On a case-insensitive adapter a link in the old case
- * still resolves to the renamed file, so it is an ordinary backlink and is rewritten in one step.
+ * many files links stayed on temporary names for the whole run. Obsidian resolves links without regard to letter case on
+ * every platform, so a link in the old case still resolves to the renamed file, and is rewritten in one step.
  *
- * Desktop only: the Android adapter tells letter case apart, so there a case-only rename is an ordinary rename.
+ * On Linux and Android the adapter tells letter case apart, so the old path is no longer a path of the renamed file. The
+ * handler looked up the backlinks by that path, found none, and left links and the attachment folder in the old case.
  */
 
 interface AttachmentPathParamsLike {
