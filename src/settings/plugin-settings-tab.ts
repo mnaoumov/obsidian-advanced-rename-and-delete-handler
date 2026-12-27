@@ -289,43 +289,6 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
             }
           }),
           this.settingEx({
-            desc: 'What to do with a folder that a deletion or a move has left empty.',
-            name: 'Empty folder behavior',
-            render: (setting) => {
-              setting.addDropdown((dropdown) => {
-                dropdown.addOptions({
-                  /* eslint-disable perfectionist/sort-objects -- Need to keep enum order. */
-                  [EmptyFolderBehavior.Keep]: 'Keep',
-                  [EmptyFolderBehavior.Delete]: 'Delete',
-                  [EmptyFolderBehavior.DeleteWithEmptyParents]: 'Delete with empty parents'
-                  /* eslint-enable perfectionist/sort-objects -- Need to keep enum order. */
-                });
-                this.bind({
-                  propertyName: 'emptyFolderBehavior',
-                  valueComponent: dropdown
-                });
-              });
-            }
-          }),
-          this.settingEx({
-            desc: createFragment((f) => {
-              f.appendText('Whether the folder a deleted note leaves empty is deleted too, the way ');
-              appendCodeBlock(f, 'Empty folder behavior');
-              f.appendText(' says.');
-              f.createEl('br');
-              f.appendText('When disabled, only the attachment folders a deletion leaves empty are deleted, and the note\'s own folder stays.');
-            }),
-            name: 'Should delete empty note folders',
-            render: (setting) => {
-              setting.addToggle((toggle) => {
-                this.bind({
-                  propertyName: 'shouldDeleteEmptyNoteFolders',
-                  valueComponent: toggle
-                });
-              });
-            }
-          }),
-          this.settingEx({
             desc: createFragment((f) => {
               f.appendText('Whether deleting a note deletes only the files it referenced that lie inside its attachment folder.');
               f.createEl('br');
@@ -431,6 +394,53 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
                 this.bind({
                   propertyName: 'rescueAttachmentUsedByMultipleNotesMode',
                   valueComponent: dropdown
+                });
+              });
+            }
+          })
+        ]
+      }),
+      this.settingGroupEx({
+        heading: 'Empty folders',
+        items: [
+          this.settingEx({
+            desc: createFragment((f) => {
+              f.appendText('What to do with an attachment folder that a move or a deletion has left empty, such as the old attachment folder of a moved note.');
+              f.createEl('br');
+              appendCodeBlock(f, 'Delete with empty parents');
+              f.appendText(' also deletes every folder above it that is left empty.');
+            }),
+            name: 'Empty folder behavior',
+            render: (setting) => {
+              setting.addDropdown((dropdown) => {
+                dropdown.addOptions({
+                  /* eslint-disable perfectionist/sort-objects -- Need to keep enum order. */
+                  [EmptyFolderBehavior.Keep]: 'Keep',
+                  [EmptyFolderBehavior.Delete]: 'Delete',
+                  [EmptyFolderBehavior.DeleteWithEmptyParents]: 'Delete with empty parents'
+                  /* eslint-enable perfectionist/sort-objects -- Need to keep enum order. */
+                });
+                this.bind({
+                  propertyName: 'emptyFolderBehavior',
+                  valueComponent: dropdown
+                });
+              });
+            }
+          }),
+          this.settingEx({
+            desc: createFragment((f) => {
+              f.appendText('Whether the folder a deleted note leaves empty is deleted too, the way ');
+              appendCodeBlock(f, 'Empty folder behavior');
+              f.appendText(' says.');
+              f.createEl('br');
+              f.appendText('When disabled, only the attachment folders a deletion leaves empty are deleted, and the note\'s own folder stays.');
+            }),
+            name: 'Should delete empty note folders',
+            render: (setting) => {
+              setting.addToggle((toggle) => {
+                this.bind({
+                  propertyName: 'shouldDeleteEmptyNoteFolders',
+                  valueComponent: toggle
                 });
               });
             }

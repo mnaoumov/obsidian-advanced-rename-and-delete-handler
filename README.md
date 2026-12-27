@@ -32,7 +32,7 @@ The documentation is an interactive demo vault, with buttons that perform the re
 
 ### Renaming and moving
 
-Obsidian updates the links pointing at a renamed note and stops there. This plugin also moves the attachments the note owns, renames its attachment folder, keeps link display text in step unless somebody gave the link their own words, and rewrites the paths Obsidian never reads: HTML `src` and `href` paths, paths and links inside Bases filters and formulas, and plain paths in properties (the YAML frontmatter at the top of the note). A path left in another plugin's settings is named in a notice.
+Obsidian updates the links pointing at a renamed note and stops there. This plugin also moves the attachments the note owns, renames its attachment folder, can delete the folders the move leaves empty along with their empty parents, keeps link display text in step unless somebody gave the link their own words, and rewrites the paths Obsidian never reads: HTML `src` and `href` paths, paths and links inside Bases filters and formulas, and plain paths in properties (the YAML frontmatter at the top of the note). A path left in another plugin's settings is named in a notice.
 
 <!-- markdownlint-disable MD033 -->
 
