@@ -48,14 +48,14 @@ const EXPECTED_PROPERTY_NAMES = [
   'shouldUpdateFrontmatterPaths',
   'shouldWarnAboutPathsInSettings',
   'shouldHandleDeletions',
-  'emptyFolderBehavior',
-  'shouldDeleteEmptyNoteFolders',
   'shouldDeleteOnlyAttachmentsInAttachmentFolder',
   'attachmentDeletionConfirmationMode',
   'attachmentDeletionConfirmationThreshold',
   'shouldRescueSharedAttachments',
   'notePriorities',
   'rescueAttachmentUsedByMultipleNotesMode',
+  'emptyFolderBehavior',
+  'shouldDeleteEmptyNoteFolders',
   'treatAsAttachmentExtensions',
   'includePaths',
   'excludePaths'
@@ -67,6 +67,7 @@ const EXPECTED_HEADINGS = [
   DEPENDENTS_HEADING,
   'Renames and moves',
   'Deletions',
+  'Empty folders',
   'Scope'
 ];
 
@@ -143,6 +144,7 @@ describe('PluginSettingsTab', () => {
       'Required by',
       'Should handle renames',
       'Should handle deletions',
+      'Empty folder behavior',
       'Treat as attachment extensions'
     ]);
   });

@@ -108,6 +108,31 @@ Manual equivalent: drag `Notes/Target note.md` onto the `Archive` folder, and dr
 - `shouldRenameAttachmentFiles`
   - whether the attachment **files** are renamed too, so their names keep matching the note. Off by default: renaming a file the user named themselves is a bigger surprise than leaving it alone.
 
+### The folder a move leaves empty
+
+When a note keeps its files in a folder of its own, say `assets/Note/`, moving the note takes the files along and can leave `assets/Note/` empty, and `assets/` too. By default they stay. This demo's picture is shared with another note, so nothing here empties a folder, but this is the setting that decides it:
+
+- `emptyFolderBehavior`
+  - `Keep` leaves the empty folder alone — the default. `Delete` removes the folder the files left. `Delete with empty parents` also removes every folder above it that is left empty, so both `assets/Note/` and `assets/` go.
+
+```code-button
+---
+caption: Delete folders a move empties, with their empty parents
+---
+await require('/demoSetup.ts').changeSettings(app, { emptyFolderBehavior: 'DeleteWithEmptyParents' });
+```
+
+```code-button
+---
+caption: Keep empty folders (the default)
+---
+await require('/demoSetup.ts').changeSettings(app, { emptyFolderBehavior: 'Keep' });
+```
+
+Manual equivalent: pick a different **Empty folder behavior** under **Empty folders** in the plugin's settings.
+
+An empty folder is removed outright rather than sent to the trash, because it holds nothing to recover. The folder the moved note itself sat in always stays, unless its attachment folder was inside it and `Delete with empty parents` finds it empty. The same setting covers [the folders a deletion leaves empty](<./02 Deleting a note.md>).
+
 ## Paths Obsidian does not update
 
 Obsidian updates wikilinks and markdown links on a rename, and nothing else. Two kinds of path are left behind, and this plugin can look after both. Neither depends on `shouldHandleRenames`: they work whoever updates the links.
