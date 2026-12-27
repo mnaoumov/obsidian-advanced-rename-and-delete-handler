@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## 3.10.0
+
+This release has 1 new feature, 1 fix and 2 documentation changes. 4 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### New
+
+- **commands:** add `Request a feature` and `Start a discussion`
+
+### Fixed
+
+- **notices:** show Try now through the shared notice button row
+
+### Documentation
+
+- Add an option to automatically delete empty parent folders after moving an attachment folder. ([#19](https://github.com/mnaoumov/obsidian-advanced-rename-and-delete-handler/issues/19))
+- **changelog:** warn that earlier versions may have reset the settings ([#18](https://github.com/mnaoumov/obsidian-advanced-rename-and-delete-handler/issues/18))
+
 ## 3.9.0
 
 > [!WARNING]
