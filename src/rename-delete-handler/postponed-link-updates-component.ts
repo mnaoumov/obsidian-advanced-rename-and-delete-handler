@@ -106,7 +106,17 @@ export class PostponedLinkUpdatesComponent extends ComponentEx {
       return;
     }
 
-    this.pluginNoticeComponent.showNotice(this.createMessage([...new Set(this.updates.map((update) => update.getNotePath()))]), { isPermanent: true });
+    this.pluginNoticeComponent.showNotice(createMessage([...new Set(this.updates.map((update) => update.getNotePath()))]), {
+      buttons: [{
+        onClick: (): void => {
+          this.retryNow();
+        },
+        // The updates stay postponed until a try goes through, which replaces this notice.
+        shouldHideNotice: false,
+        text: 'Try now'
+      }],
+      isPermanent: true
+    });
     this.schedule();
   }
 
@@ -117,28 +127,6 @@ export class PostponedLinkUpdatesComponent extends ComponentEx {
 
     window.clearTimeout(this.timeoutId);
     this.timeoutId = null;
-  }
-
-  private createMessage(notePaths: readonly string[]): DocumentFragment {
-    return createFragment((f) => {
-      f.appendText('The vault is too busy, so the links to renamed files were not updated in these notes. They will be updated later, as long as Obsidian stays open:');
-      for (const notePath of notePaths.slice(0, MAX_LISTED_NOTES)) {
-        f.createEl('br');
-        f.appendText(notePath);
-      }
-
-      if (notePaths.length > MAX_LISTED_NOTES) {
-        f.createEl('br');
-        f.appendText(`…and ${String(notePaths.length - MAX_LISTED_NOTES)} more.`);
-      }
-
-      f.createEl('br');
-      f.createEl('button', { text: 'Try now' }, (buttonEl) => {
-        buttonEl.addEventListener('click', () => {
-          this.retryNow();
-        });
-      });
-    });
   }
 
   private disposeAll(): void {
@@ -234,4 +222,21 @@ export class PostponedLinkUpdatesComponent extends ComponentEx {
       this.retryNow();
     }, this.delayInMilliseconds);
   }
+}
+
+function createMessage(notePaths: readonly string[]): DocumentFragment {
+  return createFragment((f) => {
+    f.appendText('The vault is too busy, so the links to renamed files were not updated in these notes. They will be updated later, as long as Obsidian stays open:');
+    for (const notePath of notePaths.slice(0, MAX_LISTED_NOTES)) {
+      f.createEl('br');
+      f.appendText(notePath);
+    }
+
+    if (!(notePaths.length > MAX_LISTED_NOTES)) {
+      return;
+    }
+
+    f.createEl('br');
+    f.appendText(`…and ${String(notePaths.length - MAX_LISTED_NOTES)} more.`);
+  });
 }
