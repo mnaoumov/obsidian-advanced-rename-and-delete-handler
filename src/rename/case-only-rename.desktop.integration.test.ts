@@ -22,8 +22,11 @@ import {
  * many files links stayed on temporary names for the whole run. Obsidian resolves links without regard to letter case on
  * every platform, so a link in the old case still resolves to the renamed file, and is rewritten in one step.
  *
- * On Linux and Android the adapter tells letter case apart, so the old path is no longer a path of the renamed file. The
- * handler looked up the backlinks by that path, found none, and left links and the attachment folder in the old case.
+ * On Linux the adapter tells letter case apart, so the old path is no longer a path of the renamed file. The handler
+ * looked up the backlinks by that path, found none, and left links and the attachment folder in the old case.
+ *
+ * Desktop only: on Android, Obsidian itself refuses a case-only rename in the shared storage with
+ * `Destination file already exists!`, because its adapter says that it tells case apart and that storage does not.
  */
 
 interface AttachmentPathParamsLike {
