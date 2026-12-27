@@ -3289,7 +3289,7 @@ function forgetUpdatedLinks(notePath: string): void {
  * It is the old path, where a stand-in for the file is registered for the lookup. Obsidian resolves links without regard
  * to letter case on every platform, though, so after a case-only rename a link in the old case resolves to the renamed
  * file and never to the stand-in. The two are one file only on an adapter that does not tell letter case apart, so on
- * Linux and Android the lookup by the old path found nothing and the links kept the old case.
+ * Linux the lookup by the old path found nothing and the links kept the old case.
  *
  * @param oldPath - The path the file was renamed from.
  * @param currentPath - The path the file is at.
