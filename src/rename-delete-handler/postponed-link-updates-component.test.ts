@@ -1,7 +1,9 @@
 import type { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/plugin-notice-component';
+import type { NoticeButton } from '@mnaoumov/obsidian-lib/notice-buttons';
 import type { Mock } from 'vitest';
 
 import { FILE_SYSTEM_TIMEOUT_MESSAGE } from '@mnaoumov/obsidian-lib/file-system-timeout';
+import { invokeAsyncSafely } from '@mnaoumov/typescript-lib/async';
 import { noop } from '@mnaoumov/typescript-lib/function';
 import { castTo } from '@mnaoumov/typescript-lib/object-utils';
 import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
@@ -58,8 +60,18 @@ function createUpdate(notePath: string): UpdateMock {
   };
 }
 
+function lastButton(): NoticeButton {
+  return ensureNonNullable(ensureNonNullable(showNotice.mock.lastCall)[1]?.buttons?.[0]);
+}
+
 function lastNotice(): DocumentFragment {
   return castTo<DocumentFragment>(ensureNonNullable(showNotice.mock.lastCall)[0]);
+}
+
+function pressButton(button: NoticeButton): void {
+  invokeAsyncSafely(async () => {
+    await button.onClick();
+  });
 }
 
 function timeout(): Error {
@@ -91,9 +103,9 @@ describe('PostponedLinkUpdatesComponent', () => {
     component.postpone([createUpdate('alpha.md')]);
     component.postpone([createUpdate('alpha.md'), createUpdate('bravo.md')]);
 
-    expect(showNotice).toHaveBeenLastCalledWith(expect.anything(), { isPermanent: true });
+    expect(showNotice).toHaveBeenLastCalledWith(expect.anything(), { buttons: [expect.objectContaining({ shouldHideNotice: false, text: 'Try now' })], isPermanent: true });
     // The notice puts each name on a line of its own, and the text of the lines runs together.
-    expect(lastNotice().textContent).toContain(['alpha.md', 'bravo.md', 'Try now'].join(''));
+    expect(lastNotice().textContent).toContain(['alpha.md', 'bravo.md'].join(''));
   });
 
   it('should count the notes past the listed ones', () => {
@@ -140,10 +152,10 @@ describe('PostponedLinkUpdatesComponent', () => {
     const update = createUpdate('alpha.md');
     update.update.mockReturnValue(result.promise);
     component.postpone([update]);
-    const button = ensureNonNullable(lastNotice().querySelector('button'));
+    const button = lastButton();
 
-    button.click();
-    button.click();
+    pressButton(button);
+    pressButton(button);
     const later = createUpdate('bravo.md');
     component.postpone([later]);
     await vi.advanceTimersByTimeAsync(0);
@@ -174,10 +186,10 @@ describe('PostponedLinkUpdatesComponent', () => {
   it('should release every update on unload', () => {
     const update = createUpdate('alpha.md');
     component.postpone([update]);
-    const button = ensureNonNullable(lastNotice().querySelector('button'));
+    const button = lastButton();
 
     component.unload();
-    button.click();
+    pressButton(button);
 
     expect(update.dispose).toHaveBeenCalledOnce();
     expect(update.update).not.toHaveBeenCalled();
@@ -216,7 +228,7 @@ describe('PostponedLinkUpdatesComponent', () => {
     addToQueue({ operationFunction: () => release.promise });
     const update = createUpdate('alpha.md');
     component.postpone([update]);
-    ensureNonNullable(lastNotice().querySelector('button')).click();
+    pressButton(lastButton());
 
     component.unload();
     release.resolve(undefined);
