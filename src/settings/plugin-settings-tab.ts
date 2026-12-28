@@ -17,7 +17,7 @@ import {
 
 interface PluginSettingsTabConstructorParams extends PluginSettingsTabBaseConstructorParams<PluginSettings> {
   /**
-   * Reaches the plugin's gate, LAZILY.
+   * Reaches the plugin's gate, ON DEMAND.
    *
    * A function rather than the component itself, because there is no component to hand over yet when this
    * tab is built: the base assigns `pluginGateComponent` only after the gate has loaded, and the gate loads
