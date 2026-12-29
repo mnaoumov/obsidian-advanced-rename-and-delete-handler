@@ -2,20 +2,19 @@
 
 ## 3.10.1
 
-This release has 2 fixes, 1 documentation change and 1 other change. 6 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+> [!WARNING]
+> **Earlier versions could delete the attachments of a note you only moved.** If you sync your vault and `Should handle deletions` was on, a note moved on one device could reach another device as a deletion, and the plugin there deleted the note's attachments. The sync then deleted them everywhere. This release stops that, but it cannot bring back files that were already deleted.
+>
+> Check the deleted files now. In `Obsidian Sync`, open **Settings -> Sync** and select **View** next to **Deleted files**. Sync keeps deleted attachments for two weeks only. With another sync tool, look in its own history and in your system trash.
+>
+> From this release on, the plugin cleans up only after a note you delete in Obsidian on that device. A note deleted by a sync, another plugin or a script leaves its attachments in place.
+
+This release has 2 fixes. 8 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
 
 ### Fixed
 
 - Plugin deletes attachments of notes that were only moved, when the move arrives through Obsidian Sync ([#20](https://github.com/mnaoumov/obsidian-advanced-rename-and-delete-handler/issues/20))
 - **rename:** make links and the attachment folder follow a case-only rename on Linux and Android
-
-### Documentation
-
-- add .env.example with every key of .env
-
-### Other changes
-
-- Revert "docs: add .env.example with every key of .env"
 
 ## 3.10.0
 
