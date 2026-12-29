@@ -299,7 +299,7 @@ describe('bulk-deletion delete-handler bottleneck', () => {
           (async (): Promise<void> => {
             const baselineStart = performance.now();
             for (const file of baselineFiles) {
-              await app.fileManager.trashFile(file);
+              await app.fileManager.promptForDeletion(file);
             }
             context.baselineDurationInMilliseconds = performance.now() - baselineStart;
           })().catch(() => {
@@ -386,7 +386,7 @@ describe('bulk-deletion delete-handler bottleneck', () => {
           // Fired, not awaited — see the baseline phase for why.
           (async (): Promise<void> => {
             for (const file of primaryFiles) {
-              await app.fileManager.trashFile(file);
+              await app.fileManager.promptForDeletion(file);
             }
             context.isEnabledBurstDone = true;
           })().catch(() => {
@@ -410,7 +410,7 @@ describe('bulk-deletion delete-handler bottleneck', () => {
    * `src/rename-delete-handler/rename-delete-handler-component.ts` — so those synthetic removals resolve zero attachment paths:
    * no per-note resolver storm, no freeze.
    *
-   * The O(N) test above uses REAL `trashFile` deletions (file leaves disk), which the guard
+   * The O(N) test above uses REAL deletions (file leaves disk), which the guard
    * does NOT — and should not — skip, so it never exercises the fix. This case fires a
    * synthetic `vault.on('delete')` per note WITHOUT removing it from disk and asserts the
    * handler resolves nothing.
@@ -543,7 +543,7 @@ describe('bulk-deletion delete-handler bottleneck', () => {
            * Fired, not awaited: the marker's deletion is what the Node-side poll is waiting on, and awaiting
            * it here would make this closure wait for the whole synthetic queue ahead of it to drain.
            */
-          app.fileManager.trashFile(markerFile).catch(() => {
+          app.fileManager.promptForDeletion(markerFile).catch(() => {
             // A marker that never deletes never resolves, so the poll times out naming the marker.
           });
         },

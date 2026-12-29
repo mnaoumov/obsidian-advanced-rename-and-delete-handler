@@ -132,6 +132,7 @@ import { isInsideAttachmentFolder } from '../attachment-deletion/attachment-fold
 import { PendingAttachmentDeletion } from '../attachment-deletion/pending-attachment-deletion.ts';
 import { RescueDecisionScope } from '../rescue/rescue-decision-scope.ts';
 import { planUnitFolderMove } from '../rescue/unit-folder-rescue.ts';
+import { UserDeletionTracker } from '../user-deletion/user-deletion-tracker.ts';
 import { pluralize } from './pluralize.ts';
 import { PostponedLinkUpdatesComponent } from './postponed-link-updates-component.ts';
 import {
@@ -292,6 +293,7 @@ interface DeleteHandlerConstructorParams {
   readonly app: App;
   readonly deletedMetadataCacheMap: Map<string, CachedMetadata>;
   readonly file: TAbstractFile;
+  readonly isUserDeletion: boolean;
   readonly pluginNoticeComponent: PluginNoticeComponent;
   readonly rescueDecisionScope: RescueDecisionScope;
   readonly settingsManager: SettingsManager;
@@ -302,6 +304,7 @@ interface DeleteProtectionPatchComponentConstructorParams {
   readonly pluginNoticeComponent: PluginNoticeComponent;
   readonly rescueDecisionScope: RescueDecisionScope;
   readonly settingsManager: SettingsManager;
+  readonly userDeletionTracker: UserDeletionTracker;
 }
 
 interface DidRescueStillUsedAttachmentParams {
@@ -562,6 +565,7 @@ class DeleteHandler {
   private readonly app: App;
   private readonly deletedMetadataCacheMap: Map<string, CachedMetadata>;
   private readonly file: TAbstractFile;
+  private readonly isUserDeletion: boolean;
   private readonly pluginNoticeComponent: PluginNoticeComponent;
   private readonly rescueDecisionScope: RescueDecisionScope;
   private readonly settingsManager: SettingsManager;
@@ -569,6 +573,7 @@ class DeleteHandler {
   public constructor(params: DeleteHandlerConstructorParams) {
     this.app = params.app;
     this.file = params.file;
+    this.isUserDeletion = params.isUserDeletion;
     this.abortSignal = params.abortSignal;
     this.pluginNoticeComponent = params.pluginNoticeComponent;
     this.rescueDecisionScope = params.rescueDecisionScope;
@@ -580,6 +585,18 @@ class DeleteHandler {
     this.abortSignal.throwIfAborted();
     getLibDebugger('RenameDeleteHandler:handleDelete')(`Handle Delete ${this.file.path}`);
     if (!isNote(this.file)) {
+      return;
+    }
+
+    /*
+     * A sync that moves a note on this device deletes the old one, and nothing in the event says so. Cleaning up
+     * after it deleted the attachments of a note that still exists (issue #20). See `UserDeletionTracker`.
+     */
+    if (!this.isUserDeletion) {
+      this.deletedMetadataCacheMap.delete(this.file.path);
+      getLibDebugger('RenameDeleteHandler:handleDelete')(
+        `Skipping delete handler of ${this.file.path} as the user did not delete it in Obsidian on this device.`
+      );
       return;
     }
 
@@ -792,6 +809,8 @@ class DeleteHandler {
  * folders holding them stay, and the `attachmentIsStillUsed` notice fires, mirroring the note case.
  *
  * Files are never intercepted — deleting a file is the user naming that file explicitly.
+ *
+ * The same patches tell {@link UserDeletionTracker} which deletions are the user's own.
  */
 class DeleteProtectionPatchComponent extends MonkeyAroundComponent {
   private readonly app: App;
@@ -810,22 +829,31 @@ class DeleteProtectionPatchComponent extends MonkeyAroundComponent {
 
   private readonly settingsManager: SettingsManager;
 
+  private readonly userDeletionTracker: UserDeletionTracker;
+
   public constructor(params: DeleteProtectionPatchComponentConstructorParams) {
     super();
     this.app = params.app;
     this.pluginNoticeComponent = params.pluginNoticeComponent;
     this.rescueDecisionScope = params.rescueDecisionScope;
     this.settingsManager = params.settingsManager;
+    this.userDeletionTracker = params.userDeletionTracker;
   }
 
   public override onload(): void {
+    this.registerMethodPatch<FileManager, 'promptForDeletion'>({
+      $object: FileManager.prototype,
+      methodName: 'promptForDeletion',
+      patchHandler: ({ fallback, originalArguments: [file] }) => this.userDeletionTracker.trackPrompt(file, fallback)
+    });
     this.registerMethodPatch<FileManager, 'trashFile'>({
       $object: FileManager.prototype,
       methodName: 'trashFile',
       patchHandler: ({ fallback, originalArguments: [file], originalMethodBound }) =>
-        this.handleDeletion(file, fallback, async (abstractFile) => {
-          await originalMethodBound(abstractFile);
-        })
+        this.userDeletionTracker.trackTrash(file, () =>
+          this.handleDeletion(file, fallback, async (abstractFile) => {
+            await originalMethodBound(abstractFile);
+          }))
     });
     this.registerMethodPatch<Vault, 'delete'>({
       $object: Vault.prototype,
@@ -2423,6 +2451,8 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
 
   private readonly rescueDecisionScope = new RescueDecisionScope();
 
+  private readonly userDeletionTracker = new UserDeletionTracker();
+
   /**
    * Creates an instance of RenameDeleteHandlerComponent.
    *
@@ -2561,7 +2591,8 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
         app: this.app,
         pluginNoticeComponent: this.pluginNoticeComponent,
         rescueDecisionScope: this.rescueDecisionScope,
-        settingsManager: this.settingsManager
+        settingsManager: this.settingsManager,
+        userDeletionTracker: this.userDeletionTracker
       })
     );
   }
@@ -2674,6 +2705,9 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
   }
 
   private handleDelete(file: TAbstractFile): void {
+    // Asked inside the event: the tracker knows only while the deletion is running.
+    const isUserDeletion = this.userDeletionTracker.isUserDeletion(file);
+
     /*
      * Entered synchronously, as the deletion is ENQUEUED rather than as it runs. A folder deletion is
      * replayed before these handlers are queued, and the replay's own scope closes as soon as it returns
@@ -2690,6 +2724,7 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
             app: this.app,
             deletedMetadataCacheMap: this.deletedMetadataCacheMap,
             file,
+            isUserDeletion,
             pluginNoticeComponent: this.pluginNoticeComponent,
             rescueDecisionScope: this.rescueDecisionScope,
             settingsManager: this.settingsManager

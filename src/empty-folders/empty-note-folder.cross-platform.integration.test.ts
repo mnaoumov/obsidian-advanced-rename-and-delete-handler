@@ -175,7 +175,15 @@ async function runDeleteNote(input: DeleteNoteInput): Promise<DeleteNoteResult> 
       }
 
       // Held against a late config reload, so a reload of `app.json` mid-case cannot put back a folder the handler would then look for in vain.
-      const vaultConfigOverride = await useVaultConfig({ values: { attachmentFolderPath: ATTACHMENT_FOLDER } });
+      const vaultConfigOverride = await useVaultConfig({
+        // Obsidian's own delete flow, without its dialogs, its own attachment clean-up and the system trash.
+        values: {
+          attachmentFolderPath: ATTACHMENT_FOLDER,
+          deleteUnlinkedAttachments: 'never',
+          promptDelete: false,
+          trashOption: 'local'
+        }
+      });
 
       try {
         await applySettings({
@@ -195,7 +203,7 @@ async function runDeleteNote(input: DeleteNoteInput): Promise<DeleteNoteResult> 
           timeoutInMilliseconds: WAIT_TIMEOUT_IN_MILLISECONDS
         });
 
-        await app.fileManager.trashFile(note);
+        await app.fileManager.promptForDeletion(note);
 
         // The effect first, then the drain: `flushQueue` covers only what is already enqueued.
         await waitUntil({
