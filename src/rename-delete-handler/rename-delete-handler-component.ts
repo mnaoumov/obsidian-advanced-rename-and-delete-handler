@@ -43,7 +43,6 @@ import { ComponentEx } from '@mnaoumov/obsidian-lib/components/component-ex';
 import { MonkeyAroundComponent } from '@mnaoumov/obsidian-lib/components/monkey-around-component';
 import { waitForPendingLinkUpdates } from '@mnaoumov/obsidian-lib/file-manager';
 import {
-  CANVAS_FILE_EXTENSION,
   getFile,
   getFileOrNull,
   getFolderOrNull,
@@ -71,7 +70,6 @@ import {
   getBacklinksForFileOrPath,
   getBacklinksForFileSafe,
   getReferences,
-  hasBacklinkCachePlugin,
   registerFileCacheForNonExistingFile,
   registerFiles
 } from '@mnaoumov/obsidian-lib/metadata-cache';
@@ -95,7 +93,6 @@ import {
   trashSafe
 } from '@mnaoumov/obsidian-lib/vault';
 import { deleteIfNotUsed } from '@mnaoumov/obsidian-lib/vault-delete';
-import { filterInPlace } from '@mnaoumov/typescript-lib/array';
 import { getLibDebugger } from '@mnaoumov/typescript-lib/debug';
 import { printError } from '@mnaoumov/typescript-lib/error';
 import {
@@ -133,6 +130,7 @@ import { PendingAttachmentDeletion } from '../attachment-deletion/pending-attach
 import { RescueDecisionScope } from '../rescue/rescue-decision-scope.ts';
 import { planUnitFolderMove } from '../rescue/unit-folder-rescue.ts';
 import { UserDeletionTracker } from '../user-deletion/user-deletion-tracker.ts';
+import { takeOverLinkUpdates } from './link-update-filter.ts';
 import { pluralize } from './pluralize.ts';
 import { PostponedLinkUpdatesComponent } from './postponed-link-updates-component.ts';
 import {
@@ -1336,44 +1334,15 @@ class FileManagerRunAsyncLinkUpdatePatchComponent extends MonkeyAroundComponent 
      * A `runAsyncLinkUpdate` started while another is in progress hands its handler the SAME array, so a second
      * wrapper can reach an array the first one already recorded. Append to that record rather than replace it.
      */
-    const unpromptedLinkUpdates = this.unpromptedLinkUpdatesMap.get(linkUpdates) ?? [];
-
-    filterInPlace(
-      linkUpdates,
-      (linkUpdate) => {
-        if (settings.isPathIgnored?.(linkUpdate.sourceFile.path)) {
-          getLibDebugger('RenameDeleteHandler:runAsyncLinkUpdate')(
-            `Roll back to default link update of source file ${linkUpdate.sourceFile.path} as the path is ignored.`
-          );
-          return true;
-        }
-
-        if (settings.isPathIgnored?.(linkUpdate.resolvedFile.path)) {
-          getLibDebugger('RenameDeleteHandler:runAsyncLinkUpdate')(
-            `Roll back to default link update of resolved file ${linkUpdate.resolvedFile.path} as the path is ignored.`
-          );
-          return true;
-        }
-
-        /*
-         * A canvas holding the link is rewritten by the handler itself, in `editRenameBacklinks`. Obsidian's canvas
-         * updater would apply this rename's offsets to a text node an earlier rename has already rewritten.
-         */
-        if (
-          !this.app.internalPlugins.getEnabledPluginById(InternalPluginName.Canvas) || hasBacklinkCachePlugin(this.app)
-          || linkUpdate.sourceFile.extension === CANVAS_FILE_EXTENSION
-        ) {
-          return false;
-        }
-
-        if (linkUpdate.resolvedFile.extension === CANVAS_FILE_EXTENSION) {
-          // Still Obsidian's to apply, but without its prompt: see `updateAllLinksWithoutPrompt`.
-          unpromptedLinkUpdates.push(linkUpdate);
-        }
-
-        return false;
-      }
-    );
+    const unpromptedLinkUpdates = [
+      ...(this.unpromptedLinkUpdatesMap.get(linkUpdates) ?? []),
+      // Still Obsidian's to apply, but without its prompt: see `updateAllLinksWithoutPrompt`.
+      ...takeOverLinkUpdates({
+        app: this.app,
+        isPathIgnored: (path) => settings.isPathIgnored?.(path) ?? false,
+        linkUpdates
+      })
+    ];
 
     if (unpromptedLinkUpdates.length > 0) {
       this.unpromptedLinkUpdatesMap.set(linkUpdates, unpromptedLinkUpdates);
