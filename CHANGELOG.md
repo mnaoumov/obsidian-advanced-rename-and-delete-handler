@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## 3.10.1
+
+This release has 2 fixes, 1 documentation change and 1 other change. 6 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### Fixed
+
+- Plugin deletes attachments of notes that were only moved, when the move arrives through Obsidian Sync ([#20](https://github.com/mnaoumov/obsidian-advanced-rename-and-delete-handler/issues/20))
+- **rename:** make links and the attachment folder follow a case-only rename on Linux and Android
+
+### Documentation
+
+- add .env.example with every key of .env
+
+### Other changes
+
+- Revert "docs: add .env.example with every key of .env"
+
 ## 3.10.0
 
 This release has 1 new feature, 1 fix and 2 documentation changes. 4 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
