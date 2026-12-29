@@ -1863,10 +1863,6 @@ class RenameHandler {
     }
     this.handledRenames.add(currentOldPath, newPath);
     try {
-      if (isCaseOnlyRename(currentOldPath, newPath) && !getFolderOrNull({ app: this.app, pathOrFolder: dirname(newPath) })) {
-        // `renameSafe` takes such a move for one inside an existing folder, which is wrong where letter case matters.
-        await createFolderSafe(this.app, dirname(newPath));
-      }
       return await renameSafe({ app: this.app, newPath, oldPathOrAbstractFile: currentOldPath });
     } catch (error) {
       if (!isFileSystemTimeoutError(error)) {
