@@ -71,7 +71,15 @@ async function deleteReport(input: DeleteReportInput): Promise<DeleteReportResul
       const originalSettings = Object.fromEntries(Object.entries(SETTING_DEFAULTS).map(([key, value]) => [key, originalData[key] ?? value]));
 
       // Held against a late config reload, so a reload of `app.json` mid-case cannot put back another folder.
-      const vaultConfigOverride = await useVaultConfig({ values: { attachmentFolderPath: ATTACHMENT_FOLDER } });
+      const vaultConfigOverride = await useVaultConfig({
+        // Obsidian's own delete flow, without its dialogs, its own attachment clean-up and the system trash.
+        values: {
+          attachmentFolderPath: ATTACHMENT_FOLDER,
+          deleteUnlinkedAttachments: 'never',
+          promptDelete: false,
+          trashOption: 'local'
+        }
+      });
 
       try {
         await configureCommunityPlugin({
@@ -99,7 +107,7 @@ async function deleteReport(input: DeleteReportInput): Promise<DeleteReportResul
           timeoutInMilliseconds: WAIT_TIMEOUT_IN_MILLISECONDS
         });
 
-        await app.fileManager.trashFile(note);
+        await app.fileManager.promptForDeletion(note);
 
         // The effect first, then the drain: `flushQueue` covers only what is already enqueued.
         await waitUntil({

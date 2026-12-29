@@ -47,10 +47,10 @@ const PLUGIN_ID = 'advanced-rename-and-delete-handler';
 const SOURCE_PLUGIN_ID = 'obsidian-custom-attachment-location';
 
 interface LeaveItResult {
+  readonly deletionResult: boolean;
   readonly doesAttachmentStillExistWhereItWas: boolean;
   readonly doesDeletedFolderStillExist: boolean;
   readonly isSecondDialogOpen: boolean;
-  readonly trashFileResult: boolean;
 }
 
 interface MigratableSettingsLike {
@@ -211,7 +211,11 @@ describe('Deleting a folder whose attachment two outside notes tie over', () => 
         const vaultConfigOverride = await useVaultConfig({
           values: {
             alwaysUpdateLinks: true,
-            attachmentFolderPath: './assets'
+            attachmentFolderPath: './assets',
+            // Obsidian's own delete flow, without its dialogs, its own attachment clean-up and the system trash.
+            deleteUnlinkedAttachments: 'never',
+            promptDelete: false,
+            trashOption: 'local'
           }
         });
 
@@ -248,7 +252,7 @@ describe('Deleting a folder whose attachment two outside notes tie over', () => 
            * Deliberately not awaited yet: the deletion blocks on the dialog it is about to raise, which is
            * the whole point of this suite.
            */
-          const deletionPromise = app.fileManager.trashFile(deletedFolder);
+          const deletionPromise = app.fileManager.promptForDeletion(deletedFolder);
           let isDeletionSettled = false;
           const deletionSettlementPromise = deletionPromise
             .then(() => {
@@ -438,7 +442,11 @@ describe('Deleting a folder whose attachment two outside notes tie over', () => 
         const vaultConfigOverride = await useVaultConfig({
           values: {
             alwaysUpdateLinks: true,
-            attachmentFolderPath: './assets'
+            attachmentFolderPath: './assets',
+            // Obsidian's own delete flow, without its dialogs, its own attachment clean-up and the system trash.
+            deleteUnlinkedAttachments: 'never',
+            promptDelete: false,
+            trashOption: 'local'
           }
         });
 
@@ -469,7 +477,7 @@ describe('Deleting a folder whose attachment two outside notes tie over', () => 
             throw new Error(`${DELETED_FOLDER} was not created`);
           }
 
-          const deletionPromise = app.fileManager.trashFile(deletedFolder);
+          const deletionPromise = app.fileManager.promptForDeletion(deletedFolder);
           let isDeletionSettled = false;
           const deletionSettlementPromise = deletionPromise
             .then(() => {
@@ -498,7 +506,7 @@ describe('Deleting a folder whose attachment two outside notes tie over', () => 
           leaveButton.click();
 
           await deletionSettlementPromise;
-          const trashFileResult = await deletionPromise;
+          const deletionResult = await deletionPromise;
 
           /*
            * A decline is an answer like any other, so it too has to survive into the owning note's own
@@ -529,10 +537,10 @@ describe('Deleting a folder whose attachment two outside notes tie over', () => 
           await drainPromise;
 
           return {
+            deletionResult,
             doesAttachmentStillExistWhereItWas: app.vault.getFileByPath(ATTACHMENT) !== null,
             doesDeletedFolderStillExist: app.vault.getFolderByPath(DELETED_FOLDER) !== null,
-            isSecondDialogOpen,
-            trashFileResult
+            isSecondDialogOpen
           };
         } finally {
           // Saved at once, so a reload of `app.json` cannot hand the next suite this case's folder.
@@ -552,7 +560,7 @@ describe('Deleting a folder whose attachment two outside notes tie over', () => 
     expect(result.doesAttachmentStillExistWhereItWas).toBe(true);
     expect(result.doesDeletedFolderStillExist).toBe(true);
     // The folder stayed, so Obsidian is told that it was not removed.
-    expect(result.trashFileResult).toBe(false);
+    expect(result.deletionResult).toBe(false);
 
     // A decline is remembered for the rest of the deletion, exactly as a pick is.
     expect(result.isSecondDialogOpen).toBe(false);

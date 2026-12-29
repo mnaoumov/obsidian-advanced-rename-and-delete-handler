@@ -175,6 +175,17 @@ const SEEDED_PLUGIN_DATA = {
 };
 
 /**
+ * Vault settings seeded with it. The bulk-delete suite deletes through Obsidian's own delete flow, the only one the
+ * handler cleans up after, so the flow must not stop at a dialog or clean up attachments itself. Its hundreds of
+ * notes go to the vault's own trash, not to the system one.
+ */
+const SEEDED_VAULT_CONFIG = {
+  deleteUnlinkedAttachments: 'never',
+  promptDelete: false,
+  trashOption: 'local'
+};
+
+/**
  * Builds the file map for the performance vault, written to disk by
  * `TemporaryVault.populate()` after the plugin is copied in but before Obsidian opens it. The
  * vault holds two folders of plain notes (one deleted with the plugin enabled, one with
@@ -184,6 +195,7 @@ const SEEDED_PLUGIN_DATA = {
  */
 export function generatePerformanceVault(): PopulateFilesParams {
   const files: PopulateFilesParams = {
+    '.obsidian/app.json': JSON.stringify(SEEDED_VAULT_CONFIG),
     [`.obsidian/plugins/${PLUGIN_ID}/data.json`]: JSON.stringify(SEEDED_PLUGIN_DATA)
   };
 

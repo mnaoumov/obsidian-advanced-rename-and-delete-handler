@@ -128,7 +128,8 @@ export async function deleteIllustratedNote(app: App): Promise<void> {
     return;
   }
 
-  await app.fileManager.trashFile(note);
+  // The delete flow of Obsidian's own interface. The plugin cleans up after no other deletion.
+  await app.fileManager.promptForDeletion(note);
   new Notice('Deleted. Read the tree below to see what happened to the picture.');
 }
 

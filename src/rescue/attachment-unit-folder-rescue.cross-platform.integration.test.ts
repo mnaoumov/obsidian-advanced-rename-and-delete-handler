@@ -126,11 +126,11 @@ interface UnitFolderKeptInPlaceResult {
 }
 
 interface UnitFolderRescueResult {
+  readonly deletionResult: boolean;
   readonly doesDeletedFolderStillExist: boolean;
   readonly rescuedLinkedFilePath: null | string;
   readonly rescuedSiblingPath: null | string;
   readonly survivorContent: string;
-  readonly trashFileResult: boolean;
 }
 
 /*
@@ -272,7 +272,11 @@ describe('Deleting a folder whose attachment belongs to an attachment unit folde
         const vaultConfigOverride = await useVaultConfig({
           values: {
             alwaysUpdateLinks: true,
-            attachmentFolderPath: './assets'
+            attachmentFolderPath: './assets',
+            // Obsidian's own delete flow, without its dialogs, its own attachment clean-up and the system trash.
+            deleteUnlinkedAttachments: 'never',
+            promptDelete: false,
+            trashOption: 'local'
           }
         });
 
@@ -308,7 +312,7 @@ describe('Deleting a folder whose attachment belongs to an attachment unit folde
             throw new Error(`${DELETED_FOLDER} was not created`);
           }
 
-          const trashFileResult = await app.fileManager.trashFile(deletedFolder);
+          const deletionResult = await app.fileManager.promptForDeletion(deletedFolder);
 
           // The owning note's own deletion is reported after the replay and re-walks its links.
           await flushQueue();
@@ -319,11 +323,11 @@ describe('Deleting a folder whose attachment belongs to an attachment unit folde
           }
 
           return {
+            deletionResult,
             doesDeletedFolderStillExist: app.vault.getFolderByPath(DELETED_FOLDER) !== null,
             rescuedLinkedFilePath: app.vault.getFileByPath(`${RESCUED_UNIT_FOLDER}/image.png`)?.path ?? null,
             rescuedSiblingPath: app.vault.getFileByPath(`${RESCUED_UNIT_FOLDER}/style.css`)?.path ?? null,
-            survivorContent: await app.vault.read(survivorFile),
-            trashFileResult
+            survivorContent: await app.vault.read(survivorFile)
           };
         } finally {
           attachmentLocationStubOwner.unload();
@@ -360,7 +364,7 @@ describe('Deleting a folder whose attachment belongs to an attachment unit folde
     // Nothing was left holding the folder the user asked to delete open.
     expect(result.doesDeletedFolderStillExist).toBe(false);
     // Obsidian's own delete flow reads this answer, and stops on anything but `true`.
-    expect(result.trashFileResult).toBe(true);
+    expect(result.deletionResult).toBe(true);
   });
 
   it('leaves the attachment inside a unit folder that already sits where the rescue would put it', async () => {
@@ -482,7 +486,11 @@ describe('Deleting a folder whose attachment belongs to an attachment unit folde
         const vaultConfigOverride = await useVaultConfig({
           values: {
             alwaysUpdateLinks: true,
-            attachmentFolderPath: './assets'
+            attachmentFolderPath: './assets',
+            // Obsidian's own delete flow, without its dialogs, its own attachment clean-up and the system trash.
+            deleteUnlinkedAttachments: 'never',
+            promptDelete: false,
+            trashOption: 'local'
           }
         });
 
@@ -513,7 +521,7 @@ describe('Deleting a folder whose attachment belongs to an attachment unit folde
             throw new Error(`${DELETED_FOLDER} was not created`);
           }
 
-          await app.fileManager.trashFile(deletedFolder);
+          await app.fileManager.promptForDeletion(deletedFolder);
           await flushQueue();
 
           return {

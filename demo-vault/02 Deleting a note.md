@@ -25,6 +25,14 @@ await require('/demoSetup.ts').changeSettings(app, { shouldHandleDeletions: fals
 
 Manual equivalent: toggle **Should handle deletions** in the plugin's settings.
 
+### Only what you delete yourself, on this device
+
+The plugin cleans up only after a note you delete in Obsidian on this device: from the File Explorer, a file menu or the `Delete current file` command.
+
+A deletion that arrives from another device cleans up nothing here, whichever tool brings it: `Obsidian Sync`, another sync plugin, iCloud, Dropbox or Syncthing. A note moved on another device can arrive as a new note and a deletion of the old one, so its attachments would look unused for a moment. The device where you delete a note does the clean-up, and the sync carries it to the others.
+
+A note that another plugin or a script deletes in code leaves its attachments behind too, because a sync plugin's deletions look the same. If something is left over, delete it by hand.
+
 ### Only what lives in the attachment folder
 
 A note can link to files that are not really its attachments: an index or report note that lists scripts, fonts, icons or drawing libraries, each linked from nowhere else. With the option above on, deleting that note deletes them all.

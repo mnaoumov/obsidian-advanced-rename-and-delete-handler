@@ -1,4 +1,6 @@
 {
   "attachmentFolderPath": "./_attachments",
+  "deleteUnlinkedAttachments": "never",
+  "promptDelete": false,
   "showUnsupportedFiles": true
 }

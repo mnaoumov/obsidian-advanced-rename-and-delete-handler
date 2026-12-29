@@ -277,6 +277,8 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
               f.appendText('Whether deleting a note also deletes the attachments only that note referenced.');
               f.createEl('br');
               f.appendText('⚠️ An attachment still referenced by another note is never deleted, but everything else the note owned is.');
+              f.createEl('br');
+              f.appendText('Only a note you delete in Obsidian on this device counts. A deletion that a sync or another plugin makes deletes nothing else.');
             }),
             name: 'Should handle deletions',
             render: (setting) => {
