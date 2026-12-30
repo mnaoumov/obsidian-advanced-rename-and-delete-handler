@@ -15,6 +15,7 @@ import { PluginBase } from '@mnaoumov/obsidian-lib/plugin/plugin';
 import { PluginEventSourceImpl } from '@mnaoumov/obsidian-lib/plugin/plugin-event-source';
 import { normalizeOptionalProperties } from '@mnaoumov/typescript-lib/object-utils';
 
+import type { AttachmentDeletion } from './attachment-deletion/attachment-deletion-log.ts';
 import type { RenameDeleteHandlerSettings } from './rename-delete-handler/rename-delete-handler-component.ts';
 
 import { showAttachmentDeletionLogModal } from './attachment-deletion/attachment-deletion-log-modal.ts';
@@ -259,8 +260,8 @@ export class Plugin extends PluginBase {
     });
 
     const attachmentDeletionLog = new AttachmentDeletionLog(this.app);
-    const showAttachmentDeletionLog = async (): Promise<void> => {
-      await showAttachmentDeletionLogModal({ app: this.app, deletions: attachmentDeletionLog.getDeletions() });
+    const showAttachmentDeletions = async (deletions: readonly AttachmentDeletion[]): Promise<void> => {
+      await showAttachmentDeletionLogModal({ app: this.app, deletions });
     };
 
     const renameDeleteHandlerComponent = this.addChild(
@@ -271,7 +272,7 @@ export class Plugin extends PluginBase {
           attachmentDeletionLog,
           pluginNoticeComponent: this.pluginNoticeComponent,
           shouldShowNotice: (): boolean => pluginSettingsComponent.settings.shouldShowAttachmentDeletionNotice,
-          showLog: showAttachmentDeletionLog
+          showDeletions: showAttachmentDeletions
         }),
         pluginNoticeComponent: this.pluginNoticeComponent,
         resourceLockComponent: this.resourceLockComponent,
@@ -349,7 +350,9 @@ export class Plugin extends PluginBase {
         pluginNoticeComponent: this.pluginNoticeComponent,
         pluginSettingsComponent
       }),
-      new ShowDeletedAttachmentsCommandHandler(showAttachmentDeletionLog),
+      new ShowDeletedAttachmentsCommandHandler(async () => {
+        await showAttachmentDeletions(attachmentDeletionLog.getDeletions());
+      }),
       new OpenDemoVaultCommandHandler({
         app: this.app,
         pluginId: this.manifest.id,

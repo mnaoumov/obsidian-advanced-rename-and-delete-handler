@@ -15,8 +15,10 @@ import type { SelectAttachmentsToDeleteParams } from '../rename-delete-handler/r
 import { PendingAttachmentDeletion } from './pending-attachment-deletion.ts';
 
 let app: AppOriginal;
+let deletedPaths: string[];
 
 beforeEach(() => {
+  deletedPaths = [];
   app = App.createConfigured__().asOriginalType__();
 });
 
@@ -42,6 +44,10 @@ function getAbstractFile(path: string): NonNullable<ReturnType<AppOriginal['vaul
   return file;
 }
 
+function onFileDeleted(path: string): void {
+  deletedPaths.push(path);
+}
+
 describe('PendingAttachmentDeletion', () => {
   it('should ask once with every collected file, each listed once, and delete only the selected ones', async () => {
     await createFile('Scripts/script.js');
@@ -52,10 +58,11 @@ describe('PendingAttachmentDeletion', () => {
     pendingDeletion.add(getAbstractFile('Scripts/script.js'));
     pendingDeletion.add(getAbstractFile('assets/image.png'));
     pendingDeletion.add(getAbstractFile('assets/image.png'));
-    const deletedPaths = await pendingDeletion.apply({
+    await pendingDeletion.apply({
       app,
       deletedNotePath: 'Report.md',
       emptyFolderBehavior: EmptyFolderBehavior.Keep,
+      onFileDeleted,
       walkedFolderPath: null
     });
 
@@ -79,6 +86,7 @@ describe('PendingAttachmentDeletion', () => {
       app,
       deletedNotePath: 'Notes/Report.md',
       emptyFolderBehavior: EmptyFolderBehavior.Delete,
+      onFileDeleted,
       walkedFolderPath: 'Notes/assets/Report'
     });
 
@@ -101,6 +109,7 @@ describe('PendingAttachmentDeletion', () => {
       app,
       deletedNotePath: 'Notes/Report.md',
       emptyFolderBehavior: EmptyFolderBehavior.Delete,
+      onFileDeleted,
       walkedFolderPath: 'Notes/assets/Report'
     });
 
@@ -119,6 +128,7 @@ describe('PendingAttachmentDeletion', () => {
       app,
       deletedNotePath: 'Report.md',
       emptyFolderBehavior: EmptyFolderBehavior.Delete,
+      onFileDeleted,
       walkedFolderPath: null
     });
 
@@ -135,6 +145,7 @@ describe('PendingAttachmentDeletion', () => {
       app,
       deletedNotePath: 'Report.md',
       emptyFolderBehavior: EmptyFolderBehavior.Delete,
+      onFileDeleted,
       walkedFolderPath: null
     });
 
@@ -147,15 +158,33 @@ describe('PendingAttachmentDeletion', () => {
     vi.spyOn(app.fileManager, 'trashFile').mockResolvedValue(false);
 
     pendingDeletion.add(getAbstractFile('image.png'));
-    const deletedPaths = await pendingDeletion.apply({
+    await pendingDeletion.apply({
       app,
       deletedNotePath: 'Report.md',
       emptyFolderBehavior: EmptyFolderBehavior.Keep,
+      onFileDeleted,
       walkedFolderPath: null
     });
 
     expect(deletedPaths).toEqual([]);
     expect(doesExist('image.png')).toBe(true);
+  });
+
+  it('should hand over a deleted file even when the cleanup of its folder fails', async () => {
+    await createFile('assets/image.png');
+    const pendingDeletion = new PendingAttachmentDeletion((params) => Promise.resolve(params.attachmentPaths));
+    vi.spyOn(app.vault, 'delete').mockRejectedValue(new Error('EBUSY'));
+
+    pendingDeletion.add(getAbstractFile('assets/image.png'));
+    await expect(pendingDeletion.apply({
+      app,
+      deletedNotePath: 'Report.md',
+      emptyFolderBehavior: EmptyFolderBehavior.Delete,
+      onFileDeleted,
+      walkedFolderPath: null
+    })).rejects.toThrow('EBUSY');
+
+    expect(deletedPaths).toEqual(['assets/image.png']);
   });
 
   it('should report a file it fails to delete and go on with the rest', async () => {
@@ -178,6 +207,7 @@ describe('PendingAttachmentDeletion', () => {
       app,
       deletedNotePath: 'Report.md',
       emptyFolderBehavior: EmptyFolderBehavior.Keep,
+      onFileDeleted,
       walkedFolderPath: null
     });
 

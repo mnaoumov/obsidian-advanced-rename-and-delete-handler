@@ -302,6 +302,7 @@ interface DeleteHandlerConstructorParams {
 
 interface DeleteProtectionPatchComponentConstructorParams {
   readonly app: App;
+  readonly attachmentDeletionReporter: AttachmentDeletionReporter;
   readonly pluginNoticeComponent: PluginNoticeComponent;
   readonly rescueDecisionScope: RescueDecisionScope;
   readonly settingsManager: SettingsManager;
@@ -670,14 +671,15 @@ class DeleteHandler {
       return;
     }
 
-    this.deletedAttachmentPaths.push(
-      ...(await pendingDeletion.apply({
-        app: this.app,
-        deletedNotePath: this.file.path,
-        emptyFolderBehavior: settings.emptyFolderBehavior ?? EmptyFolderBehavior.Keep,
-        walkedFolderPath
-      }))
-    );
+    await pendingDeletion.apply({
+      app: this.app,
+      deletedNotePath: this.file.path,
+      emptyFolderBehavior: settings.emptyFolderBehavior ?? EmptyFolderBehavior.Keep,
+      onFileDeleted: (path) => {
+        this.deletedAttachmentPaths.push(path);
+      },
+      walkedFolderPath
+    });
     this.abortSignal.throwIfAborted();
   }
 
@@ -843,6 +845,7 @@ class DeleteHandler {
  */
 class DeleteProtectionPatchComponent extends MonkeyAroundComponent {
   private readonly app: App;
+  private readonly attachmentDeletionReporter: AttachmentDeletionReporter;
   private readonly pluginNoticeComponent: PluginNoticeComponent;
 
   /**
@@ -863,6 +866,7 @@ class DeleteProtectionPatchComponent extends MonkeyAroundComponent {
   public constructor(params: DeleteProtectionPatchComponentConstructorParams) {
     super();
     this.app = params.app;
+    this.attachmentDeletionReporter = params.attachmentDeletionReporter;
     this.pluginNoticeComponent = params.pluginNoticeComponent;
     this.rescueDecisionScope = params.rescueDecisionScope;
     this.settingsManager = params.settingsManager;
@@ -1010,8 +1014,12 @@ class DeleteProtectionPatchComponent extends MonkeyAroundComponent {
      * Entered here rather than at the top of the method so the scope is only held open once the replay is
      * actually going to ask about something. The per-file handlers this replay's deletions trigger enter
      * the same scope as they are enqueued, which is what keeps it alive past the `finally` below.
+     *
+     * The reporter is held open the same way: the handler of the first note can finish before the walk
+     * reaches the next one, and the notice would then come once per note.
      */
     this.rescueDecisionScope.enter();
+    this.attachmentDeletionReporter.enterFolder(folder.path);
     try {
       /*
        * Before the walk, never during it — see `rescueStillUsedUnitFolders`.
@@ -1048,6 +1056,7 @@ class DeleteProtectionPatchComponent extends MonkeyAroundComponent {
     } finally {
       this.replayedFolderPaths.delete(folder.path);
       this.rescueDecisionScope.exit();
+      this.attachmentDeletionReporter.exit();
     }
 
     /*
@@ -2592,6 +2601,7 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
     this.addChild(
       new DeleteProtectionPatchComponent({
         app: this.app,
+        attachmentDeletionReporter: this.attachmentDeletionReporter,
         pluginNoticeComponent: this.pluginNoticeComponent,
         rescueDecisionScope: this.rescueDecisionScope,
         settingsManager: this.settingsManager,

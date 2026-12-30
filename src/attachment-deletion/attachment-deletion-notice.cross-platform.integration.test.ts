@@ -20,6 +20,7 @@ import {
 const PLUGIN_ID = 'advanced-rename-and-delete-handler';
 
 interface DeleteNotesInput {
+  readonly isFolderCleanupFailing: boolean;
   readonly mode: string;
   readonly root: string;
   readonly shouldShowNotice: boolean;
@@ -34,6 +35,7 @@ async function deleteTwoNotes(input: DeleteNotesInput): Promise<DeleteNotesResul
   return await evalInObsidian({
     async callback({
       app,
+      isFolderCleanupFailing,
       lib: {
         configureCommunityPlugin,
         flushQueue,
@@ -81,6 +83,11 @@ async function deleteTwoNotes(input: DeleteNotesInput): Promise<DeleteNotesResul
       });
 
       try {
+        if (isFolderCleanupFailing) {
+          // What Obsidian does with a folder that another program holds. The plugin removes an emptied folder this way.
+          app.vault.delete = (): Promise<void> => Promise.reject(new Error('EBUSY: resource busy or locked'));
+        }
+
         await configureCommunityPlugin({
           app,
           pluginId,
@@ -88,7 +95,7 @@ async function deleteTwoNotes(input: DeleteNotesInput): Promise<DeleteNotesResul
             attachmentDeletionConfirmationMode: mode,
             // Above one file per note, so the threshold mode collects and deletes without a dialog.
             attachmentDeletionConfirmationThreshold: 10,
-            emptyFolderBehavior: 'Keep',
+            emptyFolderBehavior: isFolderCleanupFailing ? 'Delete' : 'Keep',
             shouldHandleDeletions: true,
             shouldShowAttachmentDeletionNotice: shouldShowNotice
           }
@@ -133,6 +140,8 @@ async function deleteTwoNotes(input: DeleteNotesInput): Promise<DeleteNotesResul
           noticeTexts
         };
       } finally {
+        // Removed rather than assigned back: an own member would hide the prototype from every suite after this one.
+        Reflect.deleteProperty(app.vault, 'delete');
         findDialog()?.querySelector<HTMLElement>('.modal-header-button')?.click();
         await configureCommunityPlugin({ app, pluginId, settings: originalSettings });
         await vaultConfigOverride.restore();
@@ -144,6 +153,7 @@ async function deleteTwoNotes(input: DeleteNotesInput): Promise<DeleteNotesResul
     },
     // Spelled out field by field: an interface is not assignable to the transport's `Record<string, unknown>`.
     input: {
+      isFolderCleanupFailing: input.isFolderCleanupFailing,
       mode: input.mode,
       pluginId: PLUGIN_ID,
       root: input.root,
@@ -156,7 +166,7 @@ describe('Naming the attachments a note deletion deleted', () => {
   // `never` deletes each file as it is found, `whenMoreThanThreshold` collects them first: two paths in the handler.
   it.each(['never', 'whenMoreThanThreshold'])('shows a notice per deletion and keeps both, with the confirmation set to %s', async (mode) => {
     const root = `rdh-deletion-notice-${mode}`;
-    const result = await deleteTwoNotes({ mode, root, shouldShowNotice: true });
+    const result = await deleteTwoNotes({ isFolderCleanupFailing: false, mode, root, shouldShowNotice: true });
 
     expect(result.noticeTexts).toHaveLength(2);
     for (const [index, name] of ['First', 'Second'].entries()) {
@@ -166,9 +176,18 @@ describe('Naming the attachments a note deletion deleted', () => {
     expect(result.logText.indexOf(`${root}/Second.md`)).toBeLessThan(result.logText.indexOf(`${root}/First.md`));
   });
 
+  it.each(['never', 'whenMoreThanThreshold'])('names the files that went even when their emptied folder cannot be deleted, with the confirmation set to %s', async (mode) => {
+    const root = `rdh-deletion-notice-busy-${mode}`;
+    const result = await deleteTwoNotes({ isFolderCleanupFailing: true, mode, root, shouldShowNotice: true });
+
+    expect(result.noticeTexts).toHaveLength(2);
+    expect(result.noticeTexts[0]).toContain(`Deleted 1 attachment with ${root}/First.md:${root}/Attachments/First.png`);
+    expect(result.logText).toContain(`${root}/Second.md${root}/Attachments/Second.png`);
+  });
+
   it('shows no notice when the setting is off, and still lists the files', async () => {
     const root = 'rdh-deletion-notice-off';
-    const result = await deleteTwoNotes({ mode: 'never', root, shouldShowNotice: false });
+    const result = await deleteTwoNotes({ isFolderCleanupFailing: false, mode: 'never', root, shouldShowNotice: false });
 
     expect(result.noticeTexts).toEqual([]);
     expect(result.logText).toContain(`${root}/First.md${root}/Attachments/First.png`);
