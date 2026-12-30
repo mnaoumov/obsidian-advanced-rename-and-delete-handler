@@ -35,7 +35,7 @@ let loggedDeletions: AttachmentDeletion[];
 let notices: ShownNotice[];
 let reporter: AttachmentDeletionReporter;
 let shouldShowNotice: boolean;
-const showLog = vi.fn(noopAsync);
+const showDeletions = vi.fn<(deletions: readonly AttachmentDeletion[]) => Promise<void>>(noopAsync);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -58,7 +58,7 @@ beforeEach(() => {
       })
     }),
     shouldShowNotice: (): boolean => shouldShowNotice,
-    showLog
+    showDeletions
   });
 });
 
@@ -91,7 +91,9 @@ describe('AttachmentDeletionReporter', () => {
     expect(notices[0]?.options.buttons).toEqual([]);
   });
 
-  it('should cut a longer list and offer the whole one', async () => {
+  it('should cut a longer list and offer exactly the deletions it speaks for', async () => {
+    reportOne('Earlier.md', ['earlier.png']);
+    notices = [];
     reportOne('Note.md', createPaths(7));
 
     const notice = ensureNonNullable(notices[0]);
@@ -101,7 +103,7 @@ describe('AttachmentDeletionReporter', () => {
     const button = ensureNonNullable(notice.options.buttons?.[0]);
     expect(button.text).toBe('Show all');
     await button.onClick();
-    expect(showLog).toHaveBeenCalledOnce();
+    expect(showDeletions).toHaveBeenCalledExactlyOnceWith([{ attachmentPaths: createPaths(7), deletedAt: expect.any(Number) as number, notePath: 'Note.md' }]);
   });
 
   it('should show one notice for the notes deleted together, and log each', () => {
@@ -117,6 +119,19 @@ describe('AttachmentDeletionReporter', () => {
     expect(notices).toHaveLength(1);
     expect(notices[0]?.title).toBe('Deleted 2 attachments with 2 notes:');
     expect(loggedDeletions.map((deletion) => deletion.notePath)).toEqual(['First.md', 'Second.md']);
+  });
+
+  it('should leave out the files of a folder deleted with its notes, until that deletion is over', () => {
+    reporter.enterFolder('Folder');
+    reporter.enter();
+    // The walk of the folder is over before the note's handler reports.
+    reporter.exit();
+    reporter.report({ attachmentPaths: ['Folder/inner.png', 'Folder 2/outer.png'], notePath: 'Folder/Note.md' });
+    reporter.exit();
+    reportOne('Note.md', ['Folder/later.png']);
+
+    expect(notices.map((notice) => notice.texts)).toEqual([['Folder 2/outer.png'], ['Folder/later.png']]);
+    expect(loggedDeletions.map((deletion) => deletion.attachmentPaths)).toEqual([['Folder 2/outer.png'], ['Folder/later.png']]);
   });
 
   it('should not name an attachment again in the next notice', () => {

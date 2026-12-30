@@ -2,7 +2,7 @@
 
 Deleting a note in Obsidian deletes exactly that one file. Everything it owned — the images pasted into it, the folder they lived in — stays behind, referenced by nothing. This page turns that clean-up on and shows what it does.
 
-Every option here is **off by default**, because each one deletes something. Read what a button does before pressing it; the `</>` toggle beside the caption shows you.
+Every option here that deletes something is **off by default**. Read what a button does before pressing it; the `</>` toggle beside the caption shows you.
 
 ## Attachments only that note used
 
@@ -88,7 +88,9 @@ Manual equivalent: pick **Ask before deleting attachments** and **Attachment del
 
 ### What was deleted
 
-After each deletion, a notice names the attachments that went with the note. A long list shows the first five files and a **Show all** button. Deleting a folder of notes shows one notice for all of them.
+After each deletion, a notice names the attachments that went with the note. A long list shows the first five files and a **Show all** button that lists every file of that deletion.
+
+Deleting a folder of notes shows one notice for all of them. It names only the attachments that were outside that folder. The files inside it are not listed, because you deleted the folder with everything in it.
 
 - `shouldShowAttachmentDeletionNotice`
   - On, the default, shows that notice. Off shows nothing.
@@ -109,7 +111,7 @@ await require('/demoSetup.ts').changeSettings(app, { shouldShowAttachmentDeletio
 
 Manual equivalent: toggle **Should show attachment deletion notice** in the plugin's settings.
 
-If you miss a file later, the `Advanced Rename and Delete Handler: Show recently deleted attachments` command lists what was deleted with which note, and when, newest first. The plugin keeps that list for the last 200 notes that lost attachments, with the notice on or off. The list stays on this device and is never synced, so look on the device where you deleted the note.
+If you miss a file later, the `Advanced Rename and Delete Handler: Show recently deleted attachments` command lists what was deleted with which note, and when, newest first. Like the notice, it leaves out the files that were inside a folder you deleted. The plugin keeps that list for the last 200 notes that lost attachments, with the notice on or off. The list stays on this device and is never synced, so look on the device where you deleted the note.
 
 ## The folder left empty
 
