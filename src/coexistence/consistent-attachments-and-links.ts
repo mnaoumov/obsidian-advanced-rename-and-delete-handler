@@ -1,8 +1,8 @@
 /**
  * @file
  *
- * Everything this plugin knows about `Consistent Attachments and Links`, which still ships its own copy of
- * the `delete-empty-folders` command this plugin owns.
+ * Everything this plugin knows about `Consistent Attachments and Links`, whose `delete-empty-folders` command
+ * overlaps with this plugin's.
  *
  * Both plugins register that id under the same English name. Obsidian namespaces command ids per plugin,
  * so nothing fails to register — the user simply sees the command twice, with nothing but the plugin name
@@ -16,20 +16,18 @@
 /**
  * The versions of that plugin whose `delete-empty-folders` command overlaps with this plugin's.
  *
- * Bounded at BOTH ends, and each end is load-bearing:
+ * Each bound is load-bearing:
  *
- * - Below `4.0.0` that plugin still owns a rename/delete handler, which the `Block` conflict
+ * - Below `4.0.0` that plugin handles renames and deletes beside this one, which the `Block` conflict
  *   `Plugin.getPluginConflicts` declares for the same plugin id already covers. Warning about the duplicated
  *   command as well would put two notices on screen for one plugin, the second of them about a command this
  *   plugin is not registering anyway, since its feature surface is shut.
- * - `4.1.0` is the release that gave the command up. It is a minor, not a major: a major of that plugin
- *   would also lift a version range `Custom Attachment Location` keys on, so the removal shipped without one.
- *   The bound therefore names the version rather than following semver.
- *
- * TODO: delete the declaration outright once every version that still registers the command is old enough
- * to have aged out.
+ * - From `4.1.0` to the last 6.x release the command is not there.
+ * - `7.0.0` registers it again. That range has no upper end, because the command is a feature of that plugin.
+ *   It is no reason to block: from `7.0.0` on that plugin leaves moves and deletions to this one while this
+ *   one is enabled.
  */
-export const CONSISTENT_ATTACHMENTS_AND_LINKS_DELETE_EMPTY_FOLDERS_VERSION_RANGE = '>=4.0.0 <4.1.0';
+export const CONSISTENT_ATTACHMENTS_AND_LINKS_DELETE_EMPTY_FOLDERS_VERSION_RANGE = '>=4.0.0 <4.1.0 || >=7.0.0';
 
 /**
  * The plugin id, as listed in Obsidian's community plugin registry.

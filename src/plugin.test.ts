@@ -208,21 +208,27 @@ function createConfiguredApp(): App {
  * @param app - The app to install into.
  */
 function installConflictingPlugin(app: App): void {
+  installPlugin(app, {
+    id: CONFLICTING_PLUGIN_ID,
+    name: CONFLICTING_PLUGIN_NAME,
+    version: CONFLICTING_PLUGIN_VERSION
+  });
+}
+
+function installPlugin(app: App, manifest: Pick<PluginManifest, 'id' | 'name' | 'version'>): void {
   castTo<AppWithSetting>(app).setting = {
     addSettingTab: vi.fn(),
     removeSettingTab: vi.fn()
   };
   castTo<PluginsLike>(app.plugins).manifests = {
-    [CONFLICTING_PLUGIN_ID]: {
+    [manifest.id]: {
       author: 'test',
       description: 'test',
-      id: CONFLICTING_PLUGIN_ID,
       minAppVersion: '1.0.0',
-      name: CONFLICTING_PLUGIN_NAME,
-      version: CONFLICTING_PLUGIN_VERSION
+      ...manifest
     }
   };
-  app.plugins.enabledPlugins.add(CONFLICTING_PLUGIN_ID);
+  app.plugins.enabledPlugins.add(manifest.id);
 }
 
 describe('Plugin', () => {
@@ -523,8 +529,32 @@ describe('Plugin', () => {
       expect(conflict?.pluginName).toBe('Consistent Attachments and Links');
       // Bounded BELOW as well: under 4.0.0 that plugin still owns a rename/delete handler, and the BLOCK
       // declared for the same id already owns that message.
-      expect(conflict?.conflictingVersionRange).toBe('>=4.0.0 <4.1.0');
+      expect(conflict?.conflictingVersionRange).toBe('>=4.0.0 <4.1.0 || >=7.0.0');
       expect(conflict?.reason).toContain('Delete empty folders');
+      plugin.unload();
+    });
+
+    // Asked of the gate rather than of the range: the gate takes a range it cannot parse as a conflict, so a range
+    // that only reads right would warn beside every version.
+    it.each([
+      { isWarned: true, version: '4.0.0' },
+      { isWarned: false, version: '4.1.0' },
+      { isWarned: false, version: '6.0.0' },
+      { isWarned: true, version: '7.0.0' },
+      { isWarned: true, version: '7.5.1' }
+    ])('should answer $isWarned to a Delete empty folders warning beside version $version', async ({ isWarned, version }) => {
+      const app = createConfiguredApp();
+      installPlugin(app, {
+        id: 'consistent-attachments-and-links',
+        name: 'Consistent Attachments and Links',
+        version
+      });
+      const plugin = new Plugin(app, PLUGIN_MANIFEST);
+      await plugin.onload();
+
+      expect(castTo<PluginGateProbe>(plugin).pluginGateComponent.hasActiveWarningConflicts()).toBe(isWarned);
+      // A warning, never a block: the feature surface is there beside every one of these versions.
+      expect(renameDeleteHandlerStub).toHaveBeenCalled();
       plugin.unload();
     });
 
