@@ -205,7 +205,7 @@ describe('Renaming an open note', () => {
                   timeoutInMilliseconds: WAIT_TIMEOUT_IN_MILLISECONDS
                 });
               }
-              // After the effect, so the rename's queued job is enqueued and drained (see AGENTS.md).
+              // After the effect, so the rename's queued job is enqueued and drained (see docs/agents/integration-tests.md).
               await flushQueue();
             } finally {
               observer.disconnect();
