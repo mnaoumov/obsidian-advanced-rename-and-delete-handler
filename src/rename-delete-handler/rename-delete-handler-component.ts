@@ -132,6 +132,7 @@ import { RescueDecisionScope } from '../rescue/rescue-decision-scope.ts';
 import { planUnitFolderMove } from '../rescue/unit-folder-rescue.ts';
 import { UserDeletionTracker } from '../user-deletion/user-deletion-tracker.ts';
 import { takeOverLinkUpdates } from './link-update-filter.ts';
+import { getPatchTarget } from './patch-target.ts';
 import { pluralize } from './pluralize.ts';
 import { PostponedLinkUpdatesComponent } from './postponed-link-updates-component.ts';
 import {
@@ -870,12 +871,12 @@ class DeleteProtectionPatchComponent extends MonkeyAroundComponent {
 
   public override onload(): void {
     this.registerMethodPatch<FileManager, 'promptForDeletion'>({
-      $object: FileManager.prototype,
+      $object: getPatchTarget(this.app.fileManager, FileManager.prototype, 'promptForDeletion'),
       methodName: 'promptForDeletion',
       patchHandler: ({ fallback, originalArguments: [file] }) => this.userDeletionTracker.trackPrompt(file, fallback)
     });
     this.registerMethodPatch<FileManager, 'trashFile'>({
-      $object: FileManager.prototype,
+      $object: getPatchTarget(this.app.fileManager, FileManager.prototype, 'trashFile'),
       methodName: 'trashFile',
       patchHandler: ({ fallback, originalArguments: [file], originalMethodBound }) =>
         this.userDeletionTracker.trackTrash(file, () =>
@@ -884,7 +885,7 @@ class DeleteProtectionPatchComponent extends MonkeyAroundComponent {
           }))
     });
     this.registerMethodPatch<Vault, 'delete'>({
-      $object: Vault.prototype,
+      $object: getPatchTarget(this.app.vault, Vault.prototype, 'delete'),
       methodName: 'delete',
       patchHandler: async ({ fallback, originalArguments: [file, force], originalMethodBound }) => {
         await this.handleDeletion(file, fallback, async (abstractFile) => {
@@ -893,7 +894,7 @@ class DeleteProtectionPatchComponent extends MonkeyAroundComponent {
       }
     });
     this.registerMethodPatch<Vault, 'trash'>({
-      $object: Vault.prototype,
+      $object: getPatchTarget(this.app.vault, Vault.prototype, 'trash'),
       methodName: 'trash',
       patchHandler: async ({ fallback, originalArguments: [file, system], originalMethodBound }) => {
         await this.handleDeletion(file, fallback, async (abstractFile) => {

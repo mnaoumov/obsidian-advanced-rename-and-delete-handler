@@ -8,6 +8,8 @@ So `DeleteHandler` acts only on a deletion that went through `FileManager.prompt
 
 A suite that acts as the user therefore calls `promptForDeletion`, with `promptDelete: false` and `deleteUnlinkedAttachments: 'never'` staged, or a dialog waits for an answer nobody gives. It also stages `trashOption: 'local'`, so the run does not depend on the system trash. `src/user-deletion/synced-deletion.cross-platform.integration.test.ts` pins each sync route and a move delivered in all 24 orders. On the old code every route deleted the image, and 2 of the 24 orders deleted it at its new path (measured 2026-12-29).
 
+**The deletion patches go where the method already is (`getPatchTarget` in `src/rename-delete-handler/patch-target.ts`).** `Consistent Attachments and Links` 7.x wraps `trashFile` by assigning to `app.fileManager`, and that own member hides a patch of the prototype made after it. When that plugin loaded first, or had been enabled and disabled earlier in the session, the user's deletion went past `UserDeletionTracker` and the attachments stayed (measured 2026-12-29 beside its 7.5.1). Do not patch the instance always: this plugin's own member would then hide the prototype patches of the library's resource lock. `src/user-deletion/wrapped-trash-file.cross-platform.integration.test.ts` pins both load orders.
+
 Still open to a race: a note the user deletes here while a note that shares its attachment has not arrived yet. Nothing on this device can know about that note.
 
 ## A note deletion can keep to the attachment folder, and ask first (issue #16)
