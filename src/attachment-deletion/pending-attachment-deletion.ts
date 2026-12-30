@@ -83,13 +83,14 @@ export class PendingAttachmentDeletion {
    * Asks the selector which files go, deletes them, then cleans up the folders they leave empty.
    *
    * @param params - The parameters.
-   * @returns A {@link Promise} that resolves when the deletion is done.
+   * @returns A {@link Promise} that resolves to the files that are gone, once the deletion is done.
    */
-  public async apply(params: PendingAttachmentDeletionApplyParams): Promise<void> {
+  public async apply(params: PendingAttachmentDeletionApplyParams): Promise<readonly string[]> {
     const { app, deletedNotePath, emptyFolderBehavior, walkedFolderPath } = params;
     const attachmentPaths = [...this.filePaths];
     const selectedPaths = new Set(await this.selectAttachmentsToDelete({ attachmentPaths, deletedNotePath }));
     const folderPaths = new Set(this.folderPaths);
+    const deletedPaths: string[] = [];
 
     for (const attachmentPath of attachmentPaths) {
       if (!selectedPaths.has(attachmentPath)) {
@@ -102,12 +103,15 @@ export class PendingAttachmentDeletion {
       }
 
       try {
-        await trashSafe(app, file);
+        if (!await trashSafe(app, file)) {
+          continue;
+        }
       } catch (error) {
         printError(new Error(`Failed to delete ${attachmentPath}`, { cause: error }));
         continue;
       }
 
+      deletedPaths.push(attachmentPath);
       for (const folderPath of getFoldersToCleanUp(attachmentPath, walkedFolderPath)) {
         folderPaths.add(folderPath);
       }
@@ -120,6 +124,7 @@ export class PendingAttachmentDeletion {
       emptyFolderBehavior,
       folderPaths: sortedFolderPaths
     });
+    return deletedPaths;
   }
 }
 

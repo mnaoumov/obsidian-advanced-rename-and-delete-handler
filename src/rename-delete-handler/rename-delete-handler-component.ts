@@ -121,6 +121,7 @@ import {
   Vault
 } from 'obsidian';
 
+import type { AttachmentDeletionReporter } from '../attachment-deletion/attachment-deletion-reporter.ts';
 import type { UnitFolderMove } from '../rescue/unit-folder-rescue.ts';
 import type { PostponedLinkUpdate } from './postponed-link-updates-component.ts';
 import type { RenameJournalCursor } from './rename-journal.ts';
@@ -289,6 +290,7 @@ interface BatchOperationFailure {
 interface DeleteHandlerConstructorParams {
   readonly abortSignal: AbortSignal;
   readonly app: App;
+  readonly attachmentDeletionReporter: AttachmentDeletionReporter;
   readonly deletedMetadataCacheMap: Map<string, CachedMetadata>;
   readonly file: TAbstractFile;
   readonly isUserDeletion: boolean;
@@ -373,6 +375,7 @@ interface PendingRename {
 interface RenameDeleteHandlerComponentConstructorParams {
   readonly abortSignalComponent: AbortSignalComponent;
   readonly app: App;
+  readonly attachmentDeletionReporter: AttachmentDeletionReporter;
   readonly linkUpdateProgressReporter?: LinkUpdateProgressReporter;
   readonly pluginNoticeComponent: PluginNoticeComponent;
   readonly resourceLockComponent: null | ResourceLockComponent;
@@ -561,6 +564,8 @@ class BacklinkBatch {
 class DeleteHandler {
   private readonly abortSignal: AbortSignal;
   private readonly app: App;
+  private readonly attachmentDeletionReporter: AttachmentDeletionReporter;
+  private readonly deletedAttachmentPaths: string[] = [];
   private readonly deletedMetadataCacheMap: Map<string, CachedMetadata>;
   private readonly file: TAbstractFile;
   private readonly isUserDeletion: boolean;
@@ -570,6 +575,7 @@ class DeleteHandler {
 
   public constructor(params: DeleteHandlerConstructorParams) {
     this.app = params.app;
+    this.attachmentDeletionReporter = params.attachmentDeletionReporter;
     this.file = params.file;
     this.isUserDeletion = params.isUserDeletion;
     this.abortSignal = params.abortSignal;
@@ -580,6 +586,15 @@ class DeleteHandler {
   }
 
   public async handle(): Promise<void> {
+    try {
+      await this.cleanUp();
+    } finally {
+      // Also after a failure or an abort, because the files deleted before it are gone all the same.
+      this.attachmentDeletionReporter.report({ attachmentPaths: this.deletedAttachmentPaths, notePath: this.file.path });
+    }
+  }
+
+  private async cleanUp(): Promise<void> {
     this.abortSignal.throwIfAborted();
     getLibDebugger('RenameDeleteHandler:handleDelete')(`Handle Delete ${this.file.path}`);
     if (!isNote(this.file)) {
@@ -630,7 +645,7 @@ class DeleteHandler {
         pendingDeletion.add(abstractFile);
         return noopAsync();
       }
-      : undefined;
+      : this.deleteAndRecord.bind(this);
 
     if (settings.shouldHandleDeletions) {
       await this.deleteLinkedAttachments(settings, deleteAbstractFile, parentFolderPaths);
@@ -654,26 +669,41 @@ class DeleteHandler {
       return;
     }
 
-    await pendingDeletion.apply({
-      app: this.app,
-      deletedNotePath: this.file.path,
-      emptyFolderBehavior: settings.emptyFolderBehavior ?? EmptyFolderBehavior.Keep,
-      walkedFolderPath
-    });
+    this.deletedAttachmentPaths.push(
+      ...(await pendingDeletion.apply({
+        app: this.app,
+        deletedNotePath: this.file.path,
+        emptyFolderBehavior: settings.emptyFolderBehavior ?? EmptyFolderBehavior.Keep,
+        walkedFolderPath
+      }))
+    );
     this.abortSignal.throwIfAborted();
+  }
+
+  /**
+   * Deletes a file or folder the way `deleteIfNotUsed` does by default, and records a file that is gone.
+   *
+   * @param abstractFile - The file or folder.
+   * @returns A {@link Promise} that resolves when the deletion was tried.
+   */
+  private async deleteAndRecord(abstractFile: TAbstractFile): Promise<void> {
+    const path = abstractFile.path;
+    if (await trashSafe(this.app, abstractFile) && isFile(abstractFile)) {
+      this.deletedAttachmentPaths.push(path);
+    }
   }
 
   /**
    * Deletes the files the deleted note referenced that nothing else references.
    *
    * @param settings - The handler settings.
-   * @param deleteAbstractFile - The collector of a pending deletion, or `undefined` to delete as files are found.
+   * @param deleteAbstractFile - Collects a file for a pending deletion, or deletes it as it is found.
    * @param parentFolderPaths - Collects the folders the deleted files sat in, for the empty-folder cleanup.
    * @returns A {@link Promise} that resolves when every referenced file was considered.
    */
   private async deleteLinkedAttachments(
     settings: Partial<RenameDeleteHandlerSettings>,
-    deleteAbstractFile: ((abstractFile: TAbstractFile) => Promise<void>) | undefined,
+    deleteAbstractFile: (abstractFile: TAbstractFile) => Promise<void>,
     parentFolderPaths: Set<string>
   ): Promise<void> {
     const cache = this.deletedMetadataCacheMap.get(this.file.path);
@@ -726,12 +756,12 @@ class DeleteHandler {
    * Walks the deleted note's own attachment folder, deleting what nothing else references.
    *
    * @param settings - The handler settings.
-   * @param deleteAbstractFile - The collector of a pending deletion, or `undefined` to delete as files are found.
+   * @param deleteAbstractFile - Collects a file for a pending deletion, or deletes it as it is found.
    * @returns A {@link Promise} that resolves to the folder walked, or `null` when the note has no folder of its own.
    */
   private async deleteOwnAttachmentFolder(
     settings: Partial<RenameDeleteHandlerSettings>,
-    deleteAbstractFile: ((abstractFile: TAbstractFile) => Promise<void>) | undefined
+    deleteAbstractFile: (abstractFile: TAbstractFile) => Promise<void>
   ): Promise<null | string> {
     const attachmentFolderPath = await getAttachmentFolderPath({
       app: this.app,
@@ -2374,6 +2404,12 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
    * The Obsidian app instance.
    */
   protected readonly app: App;
+
+  /**
+   * Says which attachments a note deletion deleted.
+   */
+  protected readonly attachmentDeletionReporter: AttachmentDeletionReporter;
+
   /**
    * An optional reporter invoked once per backlink file whose links are updated during a rename/move,
    * with the running count of processed files and the total. When `null`, no progress is reported.
@@ -2427,6 +2463,7 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
     super();
     this.abortSignalComponent = params.abortSignalComponent;
     this.app = params.app;
+    this.attachmentDeletionReporter = params.attachmentDeletionReporter;
     this.linkUpdateProgressReporter = params.linkUpdateProgressReporter ?? null;
     this.resourceLockComponent = params.resourceLockComponent;
     this.pluginNoticeComponent = params.pluginNoticeComponent;
@@ -2680,6 +2717,7 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
      * just produced. See `RescueDecisionScope`.
      */
     this.rescueDecisionScope.enter();
+    this.attachmentDeletionReporter.enter();
 
     addToQueue({
       operationFunction: async (abortSignal) => {
@@ -2687,6 +2725,7 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
           await new DeleteHandler({
             abortSignal,
             app: this.app,
+            attachmentDeletionReporter: this.attachmentDeletionReporter,
             deletedMetadataCacheMap: this.deletedMetadataCacheMap,
             file,
             isUserDeletion,
@@ -2700,6 +2739,7 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
            * an operation that failed still has to close the scope its enqueueing opened.
            */
           this.rescueDecisionScope.exit();
+          this.attachmentDeletionReporter.exit();
         }
       },
       operationName: `Handle delete: ${file.path}`

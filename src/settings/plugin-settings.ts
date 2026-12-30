@@ -153,6 +153,15 @@ export class PluginSettings {
   public shouldRescueSharedAttachments = false;
 
   /**
+   * Whether deleting a note ends with a notice naming the attachments deleted with it (issue #20).
+   *
+   * On by default: it shows only when {@link shouldHandleDeletions} deleted something, and a file that goes without a
+   * word is missed only later. The log behind the `Show recently deleted attachments` command is kept either way. Not in
+   * the published API, since no consumer ever owned it.
+   */
+  public shouldShowAttachmentDeletionNotice = true;
+
+  /**
    * Whether a rename or move that updated links ends with an `Updated N links in M files.` notice.
    *
    * On by default, because that is what every release before this setting did. It silences only that success

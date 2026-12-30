@@ -170,7 +170,7 @@ async function deleteNote(input: DeleteNoteInput): Promise<DeleteNoteResult> {
           listedPaths
         };
       } finally {
-        findDialog()?.querySelector<HTMLElement>('.modal-close-button')?.click();
+        findDialog()?.querySelector<HTMLElement>('.modal-header-button')?.click();
         await configureCommunityPlugin({ app, pluginId, settings: originalSettings });
         await vaultConfigOverride.restore();
         // Through the adapter, so the teardown does not travel back through the delete path this plugin patches.

@@ -51,6 +51,7 @@ const EXPECTED_PROPERTY_NAMES = [
   'shouldDeleteOnlyAttachmentsInAttachmentFolder',
   'attachmentDeletionConfirmationMode',
   'attachmentDeletionConfirmationThreshold',
+  'shouldShowAttachmentDeletionNotice',
   'shouldRescueSharedAttachments',
   'notePriorities',
   'rescueAttachmentUsedByMultipleNotesMode',

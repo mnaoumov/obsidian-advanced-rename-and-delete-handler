@@ -17,7 +17,11 @@ import { normalizeOptionalProperties } from '@mnaoumov/typescript-lib/object-uti
 
 import type { RenameDeleteHandlerSettings } from './rename-delete-handler/rename-delete-handler-component.ts';
 
+import { showAttachmentDeletionLogModal } from './attachment-deletion/attachment-deletion-log-modal.ts';
+import { AttachmentDeletionLog } from './attachment-deletion/attachment-deletion-log.ts';
+import { AttachmentDeletionReporter } from './attachment-deletion/attachment-deletion-reporter.ts';
 import { createAttachmentDeletionSelector } from './attachment-deletion/attachment-deletion-selector.ts';
+import { ShowDeletedAttachmentsCommandHandler } from './attachment-deletion/show-deleted-attachments-command-handler.ts';
 import { BasesReferenceUpdater } from './bases-references/bases-reference-updater.ts';
 import {
   CONSISTENT_ATTACHMENTS_AND_LINKS_DELETE_EMPTY_FOLDERS_VERSION_RANGE,
@@ -254,10 +258,21 @@ export class Plugin extends PluginBase {
       pluginSettingsComponent
     });
 
+    const attachmentDeletionLog = new AttachmentDeletionLog(this.app);
+    const showAttachmentDeletionLog = async (): Promise<void> => {
+      await showAttachmentDeletionLogModal({ app: this.app, deletions: attachmentDeletionLog.getDeletions() });
+    };
+
     const renameDeleteHandlerComponent = this.addChild(
       new RenameDeleteHandlerComponent({
         abortSignalComponent: this.abortSignalComponent,
         app: this.app,
+        attachmentDeletionReporter: new AttachmentDeletionReporter({
+          attachmentDeletionLog,
+          pluginNoticeComponent: this.pluginNoticeComponent,
+          shouldShowNotice: (): boolean => pluginSettingsComponent.settings.shouldShowAttachmentDeletionNotice,
+          showLog: showAttachmentDeletionLog
+        }),
         pluginNoticeComponent: this.pluginNoticeComponent,
         resourceLockComponent: this.resourceLockComponent,
         settingsBuilder: (): Partial<RenameDeleteHandlerSettings> => {
@@ -334,6 +349,7 @@ export class Plugin extends PluginBase {
         pluginNoticeComponent: this.pluginNoticeComponent,
         pluginSettingsComponent
       }),
+      new ShowDeletedAttachmentsCommandHandler(showAttachmentDeletionLog),
       new OpenDemoVaultCommandHandler({
         app: this.app,
         pluginId: this.manifest.id,

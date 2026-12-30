@@ -86,6 +86,31 @@ await require('/demoSetup.ts').changeSettings(app, { attachmentDeletionConfirmat
 
 Manual equivalent: pick **Ask before deleting attachments** and **Attachment deletion threshold** in the plugin's settings.
 
+### What was deleted
+
+After each deletion, a notice names the attachments that went with the note. A long list shows the first five files and a **Show all** button. Deleting a folder of notes shows one notice for all of them.
+
+- `shouldShowAttachmentDeletionNotice`
+  - On, the default, shows that notice. Off shows nothing.
+
+```code-button
+---
+caption: Name the deleted attachments in a notice (the default)
+---
+await require('/demoSetup.ts').changeSettings(app, { shouldShowAttachmentDeletionNotice: true });
+```
+
+```code-button
+---
+caption: Delete attachments without a notice
+---
+await require('/demoSetup.ts').changeSettings(app, { shouldShowAttachmentDeletionNotice: false });
+```
+
+Manual equivalent: toggle **Should show attachment deletion notice** in the plugin's settings.
+
+If you miss a file later, the `Advanced Rename and Delete Handler: Show recently deleted attachments` command lists what was deleted with which note, and when, newest first. The plugin keeps that list for the last 200 notes that lost attachments, with the notice on or off. The list stays on this device and is never synced, so look on the device where you deleted the note.
+
 ## The folder left empty
 
 Deleting the last file in a folder leaves the folder sitting there. What should happen to it is a matter of taste, so it is a choice rather than a toggle.

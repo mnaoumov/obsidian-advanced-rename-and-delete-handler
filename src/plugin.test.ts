@@ -10,6 +10,7 @@ import type {
 
 import { FirstRunNoticeComponent } from '@mnaoumov/obsidian-lib/components/first-run-notice-component';
 import { PluginConflictSeverity } from '@mnaoumov/obsidian-lib/components/plugin-gate-component';
+import { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/plugin-notice-component';
 import { PluginSettingsTabComponent } from '@mnaoumov/obsidian-lib/components/plugin-settings-tab-component';
 import { RmdirGuardComponent } from '@mnaoumov/obsidian-lib/components/rmdir-guard-component';
 import { ObsidianLibrary } from '@mnaoumov/obsidian-lib/library';
@@ -26,7 +27,9 @@ import {
   vi
 } from 'vitest';
 
+import type { AttachmentDeletionReporter } from './attachment-deletion/attachment-deletion-reporter.ts';
 import type { RenameDeleteHandlerSettings } from './rename-delete-handler/rename-delete-handler-component.ts';
+import type { PluginSettings } from './settings/plugin-settings.ts';
 
 interface AppWithSetting {
   // eslint-disable-next-line typescript-dev-toolkit/readonly-interface-members -- The test setup replaces this mock member while staging the fixture.
@@ -73,6 +76,7 @@ interface PluginsLike {
 }
 
 interface RenameDeleteHandlerComponentParams {
+  readonly attachmentDeletionReporter: AttachmentDeletionReporter;
   readonly settingsBuilder: () => Partial<RenameDeleteHandlerSettings>;
 }
 
@@ -116,6 +120,10 @@ vi.mock('./settings/plugin-settings-component.ts', async () => {
   return { PluginSettingsComponent };
 });
 
+vi.mock('./attachment-deletion/attachment-deletion-log-modal.ts', () => ({
+  showAttachmentDeletionLogModal: vi.fn()
+}));
+
 vi.mock('./settings/plugin-settings-tab.ts', () => ({
   PluginSettingsTab: vi.fn()
 }));
@@ -133,6 +141,8 @@ vi.mock('./rename-delete-handler/rename-delete-handler-component.ts', async (imp
   };
 });
 
+// eslint-disable-next-line import-x/first -- vi.mock must precede imports.
+import { showAttachmentDeletionLogModal } from './attachment-deletion/attachment-deletion-log-modal.ts';
 // eslint-disable-next-line import-x/first -- vi.mock must precede imports.
 import { PluginApiImpl } from './plugin-api/plugin-api-impl.ts';
 // eslint-disable-next-line import-x/first -- vi.mock must precede imports.
@@ -398,6 +408,33 @@ describe('Plugin', () => {
       await plugin.onload();
 
       expect(addCommandSpy).toHaveBeenCalledWith(expect.objectContaining({ id: 'delete-empty-folders' }));
+      plugin.unload();
+    });
+
+    it('should list what the reporter logged, without a notice when the setting is off', async () => {
+      const app = createConfiguredApp();
+      const plugin = new Plugin(app, PLUGIN_MANIFEST);
+      const addChildSpy = vi.spyOn(plugin, 'addChild');
+      const addCommandSpy = vi.spyOn(plugin, 'addCommand');
+      await plugin.onload();
+      const settingsComponent = addChildSpy.mock.calls.map((call) => call[0]).find((child) => child instanceof PluginSettingsComponent);
+      castTo<PluginSettings>(ensureNonNullable(settingsComponent).settings).shouldShowAttachmentDeletionNotice = false;
+      const showNoticeSpy = vi.spyOn(PluginNoticeComponent.prototype, 'showNotice');
+
+      const { attachmentDeletionReporter } = ensureNonNullable(renameDeleteHandlerStub.mock.calls[0])[0];
+      attachmentDeletionReporter.enter();
+      attachmentDeletionReporter.report({ attachmentPaths: ['a.png'], notePath: 'Note.md' });
+      attachmentDeletionReporter.exit();
+      const command = addCommandSpy.mock.calls.map((call) => call[0]).find((candidate) => candidate.id === 'show-recently-deleted-attachments');
+      ensureNonNullable(command).checkCallback?.(false);
+
+      expect(showNoticeSpy).not.toHaveBeenCalled();
+      await vi.waitFor(() => {
+        expect(showAttachmentDeletionLogModal).toHaveBeenCalledWith({
+          app,
+          deletions: [expect.objectContaining({ attachmentPaths: ['a.png'], notePath: 'Note.md' })]
+        });
+      });
       plugin.unload();
     });
 
