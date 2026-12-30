@@ -44,7 +44,7 @@ More: [Renaming a note](https://mnaoumov.dev/obsidian-advanced-rename-and-delete
 
 ### Deleting
 
-Deleting a note can delete its own attachments and the folders it leaves empty, with or without their empty parents. It can keep to the note's attachment folder and ask before deleting, and it acts only on a note you delete in Obsidian on this device, never on a deletion that a sync brings. A `Delete empty folders` command sweeps the whole vault, deepest folder first.
+Deleting a note can delete its own attachments and the folders it leaves empty, with or without their empty parents. It can keep to the note's attachment folder and ask before deleting, and it acts only on a note you delete in Obsidian on this device, never on a deletion that a sync brings. A notice names the attachments that went, `Show recently deleted attachments` lists them later, and `Delete empty folders` sweeps the whole vault, deepest folder first.
 
 More: [Deleting a note](https://mnaoumov.dev/obsidian-advanced-rename-and-delete-handler/guides/deleting-a-note/)
 

@@ -52,13 +52,14 @@ describe('PendingAttachmentDeletion', () => {
     pendingDeletion.add(getAbstractFile('Scripts/script.js'));
     pendingDeletion.add(getAbstractFile('assets/image.png'));
     pendingDeletion.add(getAbstractFile('assets/image.png'));
-    await pendingDeletion.apply({
+    const deletedPaths = await pendingDeletion.apply({
       app,
       deletedNotePath: 'Report.md',
       emptyFolderBehavior: EmptyFolderBehavior.Keep,
       walkedFolderPath: null
     });
 
+    expect(deletedPaths).toEqual(['assets/image.png']);
     expect(select).toHaveBeenCalledOnce();
     expect(select).toHaveBeenCalledWith({
       attachmentPaths: ['Scripts/script.js', 'assets/image.png'],
@@ -138,6 +139,23 @@ describe('PendingAttachmentDeletion', () => {
     });
 
     expect(doesExist('assets')).toBe(true);
+  });
+
+  it('should not count a file Obsidian could not trash as deleted', async () => {
+    await createFile('image.png');
+    const pendingDeletion = new PendingAttachmentDeletion((params) => Promise.resolve(params.attachmentPaths));
+    vi.spyOn(app.fileManager, 'trashFile').mockResolvedValue(false);
+
+    pendingDeletion.add(getAbstractFile('image.png'));
+    const deletedPaths = await pendingDeletion.apply({
+      app,
+      deletedNotePath: 'Report.md',
+      emptyFolderBehavior: EmptyFolderBehavior.Keep,
+      walkedFolderPath: null
+    });
+
+    expect(deletedPaths).toEqual([]);
+    expect(doesExist('image.png')).toBe(true);
   });
 
   it('should report a file it fails to delete and go on with the rest', async () => {

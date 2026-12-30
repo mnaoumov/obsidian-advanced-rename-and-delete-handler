@@ -1,4 +1,9 @@
 .advanced-rename-and-delete-handler {
+  &.attachment-deletion-log,
+  &.deleted-attachment-list {
+    overflow-wrap: anywhere;
+  }
+
   &.rescue-ambiguity-buttons {
     display: flex;
     flex-wrap: wrap;

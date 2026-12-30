@@ -18,3 +18,13 @@ Deleting a note deletes every file only it referenced, wherever that file lives,
 - **`attachmentDeletionConfirmationMode`** (`never` / `always` / `whenMoreThanThreshold`, with `attachmentDeletionConfirmationThreshold`) reaches the handler as `selectAttachmentsToDelete`, present only when the mode is not `never`, so the default path deletes as it goes exactly as before. With it, `DeleteHandler.handle` passes `deleteIfNotUsed` a `deleteAbstractFile` that only records into a `PendingAttachmentDeletion`: the library still decides what is unused, nothing leaves the vault, and the selector is called once per note after both the link pass and the attachment-folder walk. The confirmed files go through `trashSafe`, then the folders they leave empty are cleaned deepest first, up to the walked folder, by `emptyFolderBehavior`. A folder the walk would have deleted is never handed over while its files exist, which is why the cleanup is recomputed rather than collected.
 
 `src/attachment-deletion/attachment-folder-scope.cross-platform` and `attachment-deletion-confirmation.cross-platform` pin both. They stage the settings through `configureCommunityPlugin` and click the dialog's toggle and buttons. The scope suite links an `.svg`, because Obsidian does not index the reporter's `.js` or `.ttf` without *Detect all file extensions*.
+
+## A deletion says what it deleted, and a log keeps it (issue #20)
+
+`AttachmentDeletionReporter` (`src/attachment-deletion/`) gets the files each `DeleteHandler` really deleted, on both paths: `deleteAndRecord` when nothing asks first, and the answer of `PendingAttachmentDeletion.apply` when the dialog does. Only a file `trashSafe` says is gone counts, and a failed or aborted handler still reports what it deleted before. Decided 2026-12-29:
+
+- **One notice per deletion, not per note.** Handlers enter the reporter as they are enqueued, like `RescueDecisionScope`, and the notice comes when the last one is done. A folder of 50 notes would otherwise show 50 notices. It is a `PluginNoticeMode.Separate` notice, because the default mode replaces the previous one unread.
+- **The log is in Obsidian's local storage**, for the last 200 notes, and `Show recently deleted attachments` lists it. A file in the plugin's folder would be synced and overwritten by another device. `shouldShowAttachmentDeletionNotice` (on by default) turns off the notice only, never the log.
+- Attachments that go because the user deleted the folder they are in are not reported: the user named that folder.
+
+`attachment-deletion-notice.cross-platform` pins it.

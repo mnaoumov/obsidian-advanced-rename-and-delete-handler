@@ -44,6 +44,7 @@ interface DemoSettingsPatch {
   readonly shouldRenameAttachmentFiles?: boolean;
   readonly shouldRenameAttachmentFolder?: boolean;
   readonly shouldRescueSharedAttachments?: boolean;
+  readonly shouldShowAttachmentDeletionNotice?: boolean;
   readonly shouldShowLinkUpdateNotice?: boolean;
   readonly shouldUpdateBasesReferences?: boolean;
   readonly shouldUpdateFileNameAliases?: boolean;

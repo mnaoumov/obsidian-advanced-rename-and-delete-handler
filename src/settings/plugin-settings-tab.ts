@@ -340,6 +340,24 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
           }),
           this.settingEx({
             desc: createFragment((f) => {
+              f.appendText('Whether deleting a note ends with a notice naming the attachments deleted with it.');
+              f.createEl('br');
+              f.appendText('With the notice off, the ');
+              appendCodeBlock(f, 'Show recently deleted attachments');
+              f.appendText(' command still lists them.');
+            }),
+            name: 'Should show attachment deletion notice',
+            render: (setting) => {
+              setting.addToggle((toggle) => {
+                this.bind({
+                  propertyName: 'shouldShowAttachmentDeletionNotice',
+                  valueComponent: toggle
+                });
+              });
+            }
+          }),
+          this.settingEx({
+            desc: createFragment((f) => {
               f.appendText('Whether an attachment that survives a deletion, because another note still references it, is moved into that note\'s attachment folder.');
               f.createEl('br');
               f.appendText('When disabled, the attachment stays where the deleted note had put it.');

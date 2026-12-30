@@ -231,7 +231,7 @@ describe('Moving a canvas with alwaysUpdateLinks off', () => {
             promptTexts.push(modalEl.textContent);
             // The prompt's last button, *Don't update*; any other modal's close button.
             const dismissButtonEl = modalEl.querySelector<HTMLElement>(':scope .modal-button-container button:last-child')
-              ?? modalEl.querySelector<HTMLElement>('.modal-close-button');
+              ?? modalEl.querySelector<HTMLElement>('.modal-header-button');
             dismissButtonEl?.click();
           }
         }

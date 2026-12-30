@@ -52,6 +52,8 @@ const REPORTED_DATA = {
   shouldRenameAttachmentFiles: false,
   shouldRenameAttachmentFolder: false,
   shouldRescueSharedAttachments: false,
+  // Added in issue #20, after the report.
+  shouldShowAttachmentDeletionNotice: true,
   // Added in issue #8, after the report.
   shouldShowLinkUpdateNotice: true,
   // Added after the report.
