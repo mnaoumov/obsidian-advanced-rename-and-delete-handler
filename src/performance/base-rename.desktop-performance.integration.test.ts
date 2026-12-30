@@ -27,7 +27,7 @@ import {
  * `generate-performance-vault.ts` lists, so a shape the rewrite mishandles leaves a reference that resolves to
  * nothing.
  *
- * The rename is FIRED and the poll runs in Node, for the reason this repo's `AGENTS.md` gives under the transport
+ * The rename is FIRED and the poll runs in Node, for the reason `docs/agents/integration-tests.md` gives under the transport
  * cap. The rename's effects arriving is not the queue being empty, so the queue is drained afterwards too.
  */
 

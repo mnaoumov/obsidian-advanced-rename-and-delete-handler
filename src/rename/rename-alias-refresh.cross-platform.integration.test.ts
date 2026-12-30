@@ -190,7 +190,7 @@ describe('Renaming a note whose backlink aliases its old base name', () => {
 
         /*
          * Obsidian otherwise asks for confirmation through a modal, which would stall a headless run.
-         * Held against a late config reload until the `finally` restores it (see AGENTS.md); a failed set restores itself.
+         * Held against a late config reload until the `finally` restores it (see docs/agents/integration-tests.md); a failed set restores itself.
          */
         const vaultConfigOverride = await useVaultConfig({ values: { alwaysUpdateLinks: true } });
 

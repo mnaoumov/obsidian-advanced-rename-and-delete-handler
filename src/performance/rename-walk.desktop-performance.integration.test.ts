@@ -36,7 +36,7 @@ import {
  * them. The only thing that can bring them back is the handler's own backlink capture, so a lookup that missed a
  * backlink leaves a link unresolved here.
  *
- * The rename is FIRED and the polls run in Node, for the reason this repo's `AGENTS.md` gives under the transport
+ * The rename is FIRED and the polls run in Node, for the reason `docs/agents/integration-tests.md` gives under the transport
  * cap. The rename's effects arriving is not the queue being empty, so the queue is drained afterwards too.
  */
 

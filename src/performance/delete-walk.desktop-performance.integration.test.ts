@@ -36,7 +36,7 @@ import {
  * The library visits every child of the folder, keeping the attachments the holder still embeds and deleting the
  * unlinked `unused.png`, so the suite asserts that file is gone as well as that the rest stayed.
  *
- * The deletion is FIRED and the poll runs in Node, for the reason this repo's `AGENTS.md` gives under the
+ * The deletion is FIRED and the poll runs in Node, for the reason `docs/agents/integration-tests.md` gives under the
  * transport cap. Its effect arriving is not the queue being empty, so the queue is drained afterwards too.
  */
 

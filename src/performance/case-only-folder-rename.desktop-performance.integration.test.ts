@@ -32,7 +32,7 @@ import {
  * with the file count: at most one walk and one rename per file. It logs the elapsed time, which is the number this
  * suite exists to report, but does not assert it, because it depends on the machine.
  *
- * The rename is FIRED and the polls run in Node, for the reason this repo's `AGENTS.md` gives under the transport cap.
+ * The rename is FIRED and the polls run in Node, for the reason `docs/agents/integration-tests.md` gives under the transport cap.
  */
 
 const SCENARIO_TIMEOUT_IN_MS = 600_000;
