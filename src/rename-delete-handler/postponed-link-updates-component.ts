@@ -6,8 +6,9 @@
  * Obsidian gives up on a file operation after a while with "File system operation timed out.". The handler retries
  * such an operation for a few seconds; a note that still cannot be read or written keeps links to a path that no
  * longer exists, and nothing would ever fix them, because the rename that broke them is over. So the update is kept
- * here and tried again later, less and less often, until it goes through or the plugin unloads. The user is told which
- * notes still hold old links, and can ask for the next try at once.
+ * here and tried again later, less and less often, until it goes through or the plugin unloads. The renames stay
+ * recorded until the last update went through, so what an unload cuts short is finished on the next load. The user is
+ * told which notes still hold old links, and can ask for the next try at once.
  */
 
 import type { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/plugin-notice-component';
@@ -18,6 +19,11 @@ import { addToQueueAndWait } from '@mnaoumov/obsidian-lib/queue';
 import { filterInPlace } from '@mnaoumov/typescript-lib/array';
 import { invokeAsyncSafely } from '@mnaoumov/typescript-lib/async';
 import { printError } from '@mnaoumov/typescript-lib/error';
+
+import type {
+  UnfinishedRenamesComponent,
+  UnfinishedRenamesHold
+} from '../interrupted-renames/unfinished-renames-component.ts';
 
 import { pluralize } from './pluralize.ts';
 
@@ -66,6 +72,11 @@ export interface PostponedLinkUpdate {
 
 interface PostponedLinkUpdatesComponentConstructorParams {
   readonly pluginNoticeComponent: PluginNoticeComponent;
+
+  /**
+   * Remembers the renames the updates belong to, in case Obsidian is closed before they go through.
+   */
+  readonly unfinishedRenamesComponent: UnfinishedRenamesComponent;
 }
 
 type UpdateOutcome = 'failed' | 'timedOut' | 'updated';
@@ -78,11 +89,14 @@ export class PostponedLinkUpdatesComponent extends ComponentEx {
   private isRunning = false;
   private readonly pluginNoticeComponent: PluginNoticeComponent;
   private timeoutId: null | number = null;
+  private readonly unfinishedRenamesComponent: UnfinishedRenamesComponent;
+  private unfinishedRenamesHold: null | UnfinishedRenamesHold = null;
   private updates: PostponedLinkUpdate[] = [];
 
   public constructor(params: PostponedLinkUpdatesComponentConstructorParams) {
     super();
     this.pluginNoticeComponent = params.pluginNoticeComponent;
+    this.unfinishedRenamesComponent = params.unfinishedRenamesComponent;
   }
 
   public override onunload(): void {
@@ -101,6 +115,7 @@ export class PostponedLinkUpdatesComponent extends ComponentEx {
     }
 
     this.updates.push(...updates);
+    this.unfinishedRenamesHold ??= this.unfinishedRenamesComponent.hold();
     if (this.isUnloaded()) {
       this.disposeAll();
       return;
@@ -179,6 +194,8 @@ export class PostponedLinkUpdatesComponent extends ComponentEx {
       }
 
       if (this.updates.length === 0) {
+        this.unfinishedRenamesHold?.release();
+        this.unfinishedRenamesHold = null;
         this.delayInMilliseconds = POSTPONED_LINK_UPDATE_DELAY_IN_MILLISECONDS;
         return;
       }
@@ -226,7 +243,7 @@ export class PostponedLinkUpdatesComponent extends ComponentEx {
 
 function createMessage(notePaths: readonly string[]): DocumentFragment {
   return createFragment((f) => {
-    f.appendText('The vault is too busy, so the links to renamed files were not updated in these notes. They will be updated later, as long as Obsidian stays open:');
+    f.appendText('The vault is too busy, so the links to renamed files were not updated in these notes. They will be updated later:');
     for (const notePath of notePaths.slice(0, MAX_LISTED_NOTES)) {
       f.createEl('br');
       f.appendText(notePath);

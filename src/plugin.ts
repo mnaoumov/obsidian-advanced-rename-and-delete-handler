@@ -274,6 +274,7 @@ export class Plugin extends PluginBase {
           shouldShowNotice: (): boolean => pluginSettingsComponent.settings.shouldShowAttachmentDeletionNotice,
           showDeletions: showAttachmentDeletions
         }),
+        pluginId: this.manifest.id,
         pluginNoticeComponent: this.pluginNoticeComponent,
         resourceLockComponent: this.resourceLockComponent,
         settingsBuilder: (): Partial<RenameDeleteHandlerSettings> => {

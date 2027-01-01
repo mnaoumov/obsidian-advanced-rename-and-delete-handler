@@ -41,6 +41,7 @@ import { iterateReferencesAffectedByRename } from '@mnaoumov/obsidian-lib/backli
 import { getCanvasReferences } from '@mnaoumov/obsidian-lib/canvas';
 import { ComponentEx } from '@mnaoumov/obsidian-lib/components/component-ex';
 import { MonkeyAroundComponent } from '@mnaoumov/obsidian-lib/components/monkey-around-component';
+import { LocalDataStore } from '@mnaoumov/obsidian-lib/data-stores/local-data-store';
 import { waitForPendingLinkUpdates } from '@mnaoumov/obsidian-lib/file-manager';
 import {
   getFile,
@@ -122,15 +123,19 @@ import {
 } from 'obsidian';
 
 import type { AttachmentDeletionReporter } from '../attachment-deletion/attachment-deletion-reporter.ts';
+import type { UnfinishedRenamesStore } from '../interrupted-renames/unfinished-renames-component.ts';
 import type { UnitFolderMove } from '../rescue/unit-folder-rescue.ts';
 import type { PostponedLinkUpdate } from './postponed-link-updates-component.ts';
 import type { RenameJournalCursor } from './rename-journal.ts';
 
 import { isInsideAttachmentFolder } from '../attachment-deletion/attachment-folder-scope.ts';
 import { PendingAttachmentDeletion } from '../attachment-deletion/pending-attachment-deletion.ts';
+import { InterruptedRenameFinisher } from '../interrupted-renames/interrupted-rename-finisher.ts';
+import { UnfinishedRenamesComponent } from '../interrupted-renames/unfinished-renames-component.ts';
 import { RescueDecisionScope } from '../rescue/rescue-decision-scope.ts';
 import { planUnitFolderMove } from '../rescue/unit-folder-rescue.ts';
 import { UserDeletionTracker } from '../user-deletion/user-deletion-tracker.ts';
+import { getLinkIdentityKey } from './link-identity-key.ts';
 import { takeOverLinkUpdates } from './link-update-filter.ts';
 import { getPatchTarget } from './patch-target.ts';
 import { pluralize } from './pluralize.ts';
@@ -379,6 +384,12 @@ interface RenameDeleteHandlerComponentConstructorParams {
   readonly app: App;
   readonly attachmentDeletionReporter: AttachmentDeletionReporter;
   readonly linkUpdateProgressReporter?: LinkUpdateProgressReporter;
+
+  /**
+   * Names the plugin's own device-local storage.
+   */
+  readonly pluginId: string;
+
   readonly pluginNoticeComponent: PluginNoticeComponent;
   readonly resourceLockComponent: null | ResourceLockComponent;
   readonly settingsBuilder: (this: void) => Partial<RenameDeleteHandlerSettings>;
@@ -2450,7 +2461,10 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
 
   private readonly handledRenames = new HandledRenames();
 
+  private readonly interruptedRenameFinisher: InterruptedRenameFinisher;
+
   private readonly interruptedRenamesMap = new Map<string, InterruptedRename[]>();
+
   /**
    * Set while {@link moveMany} renames files, whose links it rewrites itself afterwards.
    */
@@ -2461,6 +2475,11 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
   private readonly renameJournal = new RenameJournal();
 
   private readonly rescueDecisionScope = new RescueDecisionScope();
+
+  /**
+   * Remembers across a restart which renames still have links to update.
+   */
+  private readonly unfinishedRenamesComponent: UnfinishedRenamesComponent;
 
   private readonly userDeletionTracker = new UserDeletionTracker();
 
@@ -2479,7 +2498,25 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
     this.pluginNoticeComponent = params.pluginNoticeComponent;
     this.settingsBuilder = params.settingsBuilder;
     this.settingsManager = new SettingsManager(this.settingsBuilder);
-    this.postponedLinkUpdatesComponent = new PostponedLinkUpdatesComponent({ pluginNoticeComponent: this.pluginNoticeComponent });
+    this.unfinishedRenamesComponent = new UnfinishedRenamesComponent({
+      finishRenames: (renames): Promise<void> => this.interruptedRenameFinisher.finish(renames),
+      openStore: (): Promise<UnfinishedRenamesStore> => LocalDataStore.open({ pluginId: params.pluginId, storeId: UNFINISHED_RENAMES_STORE_ID, vaultId: this.app.appId })
+    });
+    this.postponedLinkUpdatesComponent = new PostponedLinkUpdatesComponent({
+      pluginNoticeComponent: this.pluginNoticeComponent,
+      unfinishedRenamesComponent: this.unfinishedRenamesComponent
+    });
+    this.interruptedRenameFinisher = new InterruptedRenameFinisher({
+      abortSignalComponent: this.abortSignalComponent,
+      app: this.app,
+      pluginNoticeComponent: this.pluginNoticeComponent,
+      postponedLinkUpdatesComponent: this.postponedLinkUpdatesComponent,
+      // Opened before the first rename this component can see, so a file renamed while the record is read is followed.
+      renameJournalCursor: this.renameJournal.openCursor(),
+      resourceLockComponent: this.resourceLockComponent,
+      shouldShowNotice: (): boolean => this.settingsManager.getSettings().shouldShowLinkUpdateNotice !== false,
+      shouldUpdateFileNameAliases: (): boolean | null => this.settingsManager.getSettings().shouldUpdateFileNameAliases ?? null
+    });
   }
 
   /**
@@ -2539,46 +2576,13 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
       }
     }
 
-    /*
-     * The File Explorer re-sorts every folder it shows after each rename it sees, which costs time in proportion to
-     * the size of the vault: 4,096 renames out of one folder spent most of ten minutes sorting. It sorts once, after.
-     */
-    const restoreSorting = this.deferFileExplorerSorting();
-
-    const oldFolderPaths = new Set<string>();
-    this.isMovingMany = true;
+    const unfinishedRenamesHold = this.unfinishedRenamesComponent.hold();
     try {
-      for (const [oldPath, newPath] of plan) {
-        const folderPath = dirname(newPath);
-        if (!getFolderOrNull({ app: this.app, pathOrFolder: folderPath })) {
-          await createFolderSafe(this.app, folderPath);
-        }
-        oldFolderPaths.add(dirname(oldPath));
-        await this.app.vault.rename(getFile({ app: this.app, pathOrFile: oldPath }), newPath);
-      }
-
-      await cleanupEmptyFolders({
-        app: this.app,
-        emptyFolderBehavior: this.settingsManager.getSettings().emptyFolderBehavior ?? EmptyFolderBehavior.Keep,
-        folderPaths: [...oldFolderPaths]
-      });
+      await this.moveFiles(plan);
+      await this.rewriteMovedFiles(plan, snapshot);
     } finally {
-      this.isMovingMany = false;
-      restoreSorting();
+      unfinishedRenamesHold.release();
     }
-
-    // Each note is its own file, so the rewrites are independent; a few at a time keep the file system busy.
-    const pending = [...snapshot];
-    const postponedLinkUpdates: PostponedLinkUpdate[] = [];
-    await Promise.all(Array.from({ length: MOVE_MANY_REWRITE_CONCURRENCY }, async () => {
-      for (let next = pending.pop(); next; next = pending.pop()) {
-        const postponedLinkUpdate = await this.rewriteMovedReferencesOrGetPostponed(plan, ...next);
-        if (postponedLinkUpdate) {
-          postponedLinkUpdates.push(postponedLinkUpdate);
-        }
-      }
-    }));
-    this.postponedLinkUpdatesComponent.postpone(postponedLinkUpdates);
   }
 
   /**
@@ -2589,6 +2593,7 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
     this.registerEvent(this.app.vault.on('rename', this.handleRename.bind(this)));
     this.registerEvent(this.app.metadataCache.on('deleted', this.handleMetadataDeleted.bind(this)));
     this.addChild(this.postponedLinkUpdatesComponent);
+    this.addChild(this.unfinishedRenamesComponent);
 
     this.addChild(
       new FileManagerRunAsyncLinkUpdatePatchComponent({
@@ -2627,6 +2632,8 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
 
     const backlinkBatch = new BacklinkBatch();
     this.backlinkBatch = backlinkBatch;
+    // The batch rewrites links after its last rename's job is done.
+    const unfinishedRenamesHold = this.unfinishedRenamesComponent.hold();
     let operationFailure: BatchOperationFailure | null = null;
     try {
       await operation();
@@ -2642,6 +2649,8 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
       }
       // Report a finalization failure without replacing the caller's original rejection.
       printError(new Error('Failed to finalize a failed rename batch.', { cause: error }));
+    } finally {
+      unfinishedRenamesHold.release();
     }
     if (operationFailure) {
       throw operationFailure.error;
@@ -2770,6 +2779,9 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
     // Before every early return: a queued job may still name this file by the path it just left.
     this.renameJournal.record(oldPath, file.path);
     if (this.isMovingMany) {
+      if (isFile(file)) {
+        this.unfinishedRenamesComponent.record({ newPath: file.path, oldPath });
+      }
       return;
     }
     this.backlinkBatch?.recordRename(oldPath, file.path);
@@ -2783,6 +2795,8 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
     getLibDebugger('RenameDeleteHandler:handleRename')(`Handle Rename ${oldPath} -> ${newPath}`);
     if (this.handledRenames.has(oldPath, newPath)) {
       this.handledRenames.delete(oldPath, newPath);
+      // An attachment that a note's job moved: the same job still has to rewrite the links to it.
+      this.unfinishedRenamesComponent.record({ newPath, oldPath });
       return;
     }
 
@@ -2841,6 +2855,11 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
      * this one, such as `Folder notes` renaming the note's folder from this very event (issue #11).
      */
     const renameOriginCursor = this.renameJournal.openCursor();
+    // Held until the job is done, so a rename that Obsidian is closed in the middle of is finished on the next load.
+    const unfinishedRenamesHold = settings.shouldHandleRenames ? this.unfinishedRenamesComponent.hold() : null;
+    if (unfinishedRenamesHold) {
+      this.unfinishedRenamesComponent.record({ newPath, oldPath });
+    }
     addToQueue({
       abortSignal: this.abortSignalComponent.abortSignal,
       operationFunction: async (abortSignal) => {
@@ -2867,6 +2886,7 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
         } finally {
           renameJournalCursor.dispose();
           renameOriginCursor.dispose();
+          unfinishedRenamesHold?.release();
         }
       },
       operationName: `Handle rename: ${oldPath} -> ${newPath}`
@@ -2888,6 +2908,41 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
       && !(settings.isNote?.(oldPath) ?? false)
       && !(settings.isNote?.(newPath) ?? false)
       && (settings.emptyFolderBehavior ?? EmptyFolderBehavior.Keep) === EmptyFolderBehavior.Keep;
+  }
+
+  /**
+   * Moves the files of {@link moveMany}, with no link update in between, and cleans up the folders they leave.
+   *
+   * @param plan - The moves, by old path.
+   */
+  private async moveFiles(plan: ReadonlyMap<string, string>): Promise<void> {
+    /*
+     * The File Explorer re-sorts every folder it shows after each rename it sees, which costs time in proportion to
+     * the size of the vault: 4,096 renames out of one folder spent most of ten minutes sorting. It sorts once, after.
+     */
+    const restoreSorting = this.deferFileExplorerSorting();
+
+    const oldFolderPaths = new Set<string>();
+    this.isMovingMany = true;
+    try {
+      for (const [oldPath, newPath] of plan) {
+        const folderPath = dirname(newPath);
+        if (!getFolderOrNull({ app: this.app, pathOrFolder: folderPath })) {
+          await createFolderSafe(this.app, folderPath);
+        }
+        oldFolderPaths.add(dirname(oldPath));
+        await this.app.vault.rename(getFile({ app: this.app, pathOrFile: oldPath }), newPath);
+      }
+
+      await cleanupEmptyFolders({
+        app: this.app,
+        emptyFolderBehavior: this.settingsManager.getSettings().emptyFolderBehavior ?? EmptyFolderBehavior.Keep,
+        folderPaths: [...oldFolderPaths]
+      });
+    } finally {
+      this.isMovingMany = false;
+      restoreSorting();
+    }
   }
 
   /**
@@ -2925,6 +2980,28 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
       resourceLockComponent: this.resourceLockComponent,
       shouldFailOnMissingFile: false
     });
+  }
+
+  /**
+   * Rewrites the links of every note {@link moveMany} affects, once all files are moved.
+   *
+   * @param plan - The moves, by old path.
+   * @param snapshot - For each affected note, its links, keyed by where they sit, with the path each resolved to
+   * before the moves.
+   */
+  private async rewriteMovedFiles(plan: ReadonlyMap<string, string>, snapshot: ReadonlyMap<string, Map<string, string>>): Promise<void> {
+    // Each note is its own file, so the rewrites are independent; a few at a time keep the file system busy.
+    const pending = [...snapshot];
+    const postponedLinkUpdates: PostponedLinkUpdate[] = [];
+    await Promise.all(Array.from({ length: MOVE_MANY_REWRITE_CONCURRENCY }, async () => {
+      for (let next = pending.pop(); next; next = pending.pop()) {
+        const postponedLinkUpdate = await this.rewriteMovedReferencesOrGetPostponed(plan, ...next);
+        if (postponedLinkUpdate) {
+          postponedLinkUpdates.push(postponedLinkUpdate);
+        }
+      }
+    }));
+    this.postponedLinkUpdatesComponent.postpone(postponedLinkUpdates);
   }
 
   /**
@@ -3374,32 +3451,13 @@ async function getBacklinksOrIndexed(app: App, pathOrFile: string | TFile): Prom
   }
 }
 
-/**
- * Builds the key under which a link is remembered while a rename is in flight.
- *
- * The rewrite has to match links captured BEFORE the attachments moved against the links the metadata cache
- * reports AFTER they moved, and the only thing that reliably survives that gap is the link's TEXT.
- * Deliberately excludes `position`: keying on the whole {@link Reference} meant that as soon as anything
- * edited the file in between — a co-installed plugin rewriting its own links, most often — every link below
- * the edit shifted its offsets, missed its key, and was skipped in silence, leaving the note with some embeds
- * rewritten and the rest broken. See
- * https://github.com/mnaoumov/obsidian-custom-attachment-location/issues/60.
- *
- * Two links with identical text in one file necessarily resolve to the same target, so collapsing them onto
- * one key loses nothing.
- *
- * @param link - The link to build the key for.
- * @returns The key identifying the link by its text alone.
- */
-function getLinkIdentityKey(link: Reference): string {
-  return toJson({
-    link: link.link,
-    original: link.original
-  });
-}
-
 const MOVE_MANY_REWRITE_CONCURRENCY = 8;
 const FILE_EXPLORER_VIEW_TYPE = 'file-explorer';
+
+/**
+ * Names the record of unfinished renames, and the version of its shape.
+ */
+const UNFINISHED_RENAMES_STORE_ID = 'unfinished-renames-v1';
 
 /**
  * The part of Obsidian's File Explorer view that re-sorts its tree.

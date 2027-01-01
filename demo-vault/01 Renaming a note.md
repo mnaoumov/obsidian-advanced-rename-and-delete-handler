@@ -46,6 +46,8 @@ Manual equivalent: rename `Notes/Target note.md` in the File Explorer, and renam
 - `shouldUpdateFileNameAliases`
   - whether a link whose display text was just the old file name gets that text rewritten too. A link somebody gave their own words to is left alone either way — that is the difference you just saw between the two links.
 
+A rename of a large folder takes a while, because every link in it is rewritten. If Obsidian is closed before that is done, this plugin updates the remaining links the next time the vault opens, and tells you how many.
+
 Turn the alias rewriting off and rename again to see the first link keep the old name as its text:
 
 ```code-button
