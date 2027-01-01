@@ -10,6 +10,12 @@
  */
 export interface FileRename {
   /**
+   * Set for a rename whose links are not the plugin's to update, such as one of an ignored path. It only says where a
+   * file renamed before it went, and no link that names its old path is rewritten.
+   */
+  readonly isFollowedOnly?: boolean;
+
+  /**
    * The path the file got.
    */
   readonly newPath: string;
@@ -43,9 +49,14 @@ export class RenameHistory {
 
   private readonly formerPathsByCurrentPath = new Map<string, readonly string[]>();
 
+  private readonly oldPaths = new Set<string>();
+
   public constructor(params: RenameHistoryConstructorParams) {
     const formerPaths = new Map<string, readonly string[]>();
-    for (const { newPath, oldPath } of params.renames) {
+    for (const { isFollowedOnly, newPath, oldPath } of params.renames) {
+      if (!isFollowedOnly) {
+        this.oldPaths.add(oldPath);
+      }
       const pathsBefore = formerPaths.get(oldPath) ?? [];
       formerPaths.delete(oldPath);
       formerPaths.set(newPath, [oldPath, ...pathsBefore]);
@@ -86,11 +97,11 @@ export class RenameHistory {
   }
 
   /**
-   * Lists every path a file left.
+   * Lists the paths whose links are to be rewritten.
    *
    * @returns The paths.
    */
   public getOldPaths(): readonly string[] {
-    return [...this.currentPaths.keys()];
+    return [...this.oldPaths];
   }
 }

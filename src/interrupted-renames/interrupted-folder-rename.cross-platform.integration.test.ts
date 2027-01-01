@@ -18,6 +18,7 @@ import {
  * A folder rename moves every file at once and then rewrites the links note by note. All that was left to do was kept
  * in memory, so closing Obsidian, or disabling the plugin, in the middle left the rest of the links on the old folder
  * name for good. The suite holds the write of the second note, disables the plugin there, and enables it again.
+ * One file goes on to an ignored folder in between, where the plugin does not act, and the links still have to find it.
  */
 
 interface InterruptedRenameResult {
@@ -37,7 +38,7 @@ const PLUGIN_ID = 'advanced-rename-and-delete-handler';
 let originalSettings: PluginSettingsSnapshot;
 beforeAll(async () => {
   originalSettings = await readPluginSettings();
-  await writePluginSettings({ ...originalSettings, shouldHandleRenames: true });
+  await writePluginSettings({ ...originalSettings, excludePaths: [String.raw`/\/interrupted-ignored\//`], shouldHandleRenames: true });
 });
 afterAll(async () => {
   await writePluginSettings(originalSettings);
@@ -64,8 +65,10 @@ describe('a folder rename that the plugin is stopped in the middle of', () => {
           await app.vault.createFolder(oldFolder);
           await app.vault.create(`${oldFolder}/alpha.md`, `alpha [[${oldFolder}/bravo]] [out](../outside.md)\n`);
           await app.vault.create(`${oldFolder}/bravo.md`, `bravo [alpha](alpha.md) [full](${oldFolder}/alpha.md#Part)\n`);
+          const charlie = await app.vault.create(`${oldFolder}/charlie.md`, 'charlie\n');
+          await app.vault.createFolder(`${root}/interrupted-ignored`);
           await app.vault.create(`${root}/outside.md`, `---\nup: "[[${oldFolder}/alpha]]"\n---\n[[${oldFolder}/alpha|alias]] [b](interrupted-old/bravo.md)\n`);
-          await app.vault.create(`${root}/other.md`, `![[${oldFolder}/alpha]] [[${oldFolder}/bravo#Part]]\n`);
+          await app.vault.create(`${root}/other.md`, `![[${oldFolder}/alpha]] [[${oldFolder}/bravo#Part]] [[${oldFolder}/charlie]]\n`);
           await waitUntil({
             message: 'every link resolves',
             predicate: () => getUnresolvedLinks(oldFolder).length === 0,
@@ -89,6 +92,7 @@ describe('a folder rename that the plugin is stopped in the middle of', () => {
             predicate: () => writeCount > 1,
             timeoutInMilliseconds: HELD_WRITE_TIMEOUT_IN_MILLISECONDS
           });
+          await app.vault.rename(charlie, `${root}/interrupted-ignored/charlie.md`);
           await app.plugins.disablePlugin(pluginId);
           closing.abort();
           await flushQueue();
@@ -202,7 +206,7 @@ describe('a folder rename that the plugin is stopped in the middle of', () => {
       'alpha [[interrupted-new/bravo]] [out](outside.md)\n',
       'bravo [alpha](alpha.md) [full](interrupted-new/alpha.md#Part)\n',
       '---\nup: "[[interrupted-new/alpha]]"\n---\n[[interrupted-new/alpha|alias]] [b](interrupted-new/bravo.md)\n',
-      '![[interrupted-new/alpha]] [[interrupted-new/bravo#Part]]\n'
+      '![[interrupted-new/alpha]] [[interrupted-new/bravo#Part]] [[interrupted-ignored/charlie]]\n'
     ]);
     expect(result.noticeAfterFirstLoad).toContain('The plugin was stopped before it updated all links to renamed files.');
     expect(result.noticeAfterSecondLoad).toBe('');

@@ -480,7 +480,7 @@ interface UpdateOwnReferencesParams {
  *
  * Every rename in the batch still moves its file and its attachments, and still rewrites the moved note's own
  * links, at once. Only the rewrites of OTHER notes' links wait. Until the flush those links point at paths that
- * no longer exist, so a batch that dies midway leaves them dangling.
+ * no longer exist. The batch holds the record of unfinished renames, so the next load finishes one that is cut short.
  */
 class BacklinkBatch {
   private readonly forwardPaths = new Map<string, string>();
@@ -2766,30 +2766,14 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
     });
   }
 
-  private handleMetadataDeleted(file: TAbstractFile, previousCache: CachedMetadata | null): void {
-    new MetadataDeletedHandler({
-      deletedMetadataCacheMap: this.deletedMetadataCacheMap,
-      file,
-      previousCache,
-      settingsManager: this.settingsManager
-    }).handle();
-  }
-
-  private handleRename(file: TAbstractFile, oldPath: string): void {
-    // Before every early return: a queued job may still name this file by the path it just left.
-    this.renameJournal.record(oldPath, file.path);
-    if (this.isMovingMany) {
-      if (isFile(file)) {
-        this.unfinishedRenamesComponent.record({ newPath: file.path, oldPath });
-      }
-      return;
-    }
-    this.backlinkBatch?.recordRename(oldPath, file.path);
-
-    if (!isFile(file)) {
-      return;
-    }
-
+  /**
+   * Queues the work for a renamed file, if there is any for this plugin.
+   *
+   * @param file - The file, at its new path.
+   * @param oldPath - The path it left.
+   * @returns Whether the rename is written down as one whose links this plugin updates.
+   */
+  private handleFileRename(file: TFile, oldPath: string): boolean {
     const newPath = file.path;
 
     getLibDebugger('RenameDeleteHandler:handleRename')(`Handle Rename ${oldPath} -> ${newPath}`);
@@ -2797,7 +2781,7 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
       this.handledRenames.delete(oldPath, newPath);
       // An attachment that a note's job moved: the same job still has to rewrite the links to it.
       this.unfinishedRenamesComponent.record({ newPath, oldPath });
-      return;
+      return true;
     }
 
     /*
@@ -2815,29 +2799,29 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
       getLibDebugger('RenameDeleteHandler:handleRename')(
         `Skipping rename handler of ${oldPath} -> ${newPath} as it occurs inside a foreign locked transaction.`
       );
-      return;
+      return false;
     }
 
     const settings = this.settingsManager.getSettings();
     if (!settings.shouldHandleRenames && !settings.shouldRenameAttachmentFolder && !settings.shouldRenameAttachmentFiles) {
-      return;
+      return false;
     }
 
     if (this.isNoOpRename(settings, oldPath, newPath)) {
       getLibDebugger('RenameDeleteHandler:handleRename')(
         `Skipping rename handler of ${oldPath} -> ${newPath} as it is not a note and there is nothing to do with link updates disabled.`
       );
-      return;
+      return false;
     }
 
     if (settings.isPathIgnored?.(oldPath)) {
       getLibDebugger('RenameDeleteHandler:handleRename')(`Skipping rename handler of old path ${oldPath} as the path is ignored.`);
-      return;
+      return false;
     }
 
     if (settings.isPathIgnored?.(newPath)) {
       getLibDebugger('RenameDeleteHandler:handleRename')(`Skipping rename handler of new path ${newPath} as the path is ignored.`);
-      return;
+      return false;
     }
 
     const oldCache = this.app.metadataCache.getCache(oldPath) ?? this.app.metadataCache.getCache(newPath);
@@ -2891,6 +2875,37 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
       },
       operationName: `Handle rename: ${oldPath} -> ${newPath}`
     });
+    return unfinishedRenamesHold !== null;
+  }
+
+  private handleMetadataDeleted(file: TAbstractFile, previousCache: CachedMetadata | null): void {
+    new MetadataDeletedHandler({
+      deletedMetadataCacheMap: this.deletedMetadataCacheMap,
+      file,
+      previousCache,
+      settingsManager: this.settingsManager
+    }).handle();
+  }
+
+  private handleRename(file: TAbstractFile, oldPath: string): void {
+    // Before every early return: a queued job may still name this file by the path it just left.
+    this.renameJournal.record(oldPath, file.path);
+    if (this.isMovingMany) {
+      if (isFile(file)) {
+        this.unfinishedRenamesComponent.record({ newPath: file.path, oldPath });
+      }
+      return;
+    }
+    this.backlinkBatch?.recordRename(oldPath, file.path);
+
+    if (!isFile(file)) {
+      return;
+    }
+
+    if (!this.handleFileRename(file, oldPath)) {
+      // Not this plugin's to update, but a job already queued may still need to know where the file went.
+      this.unfinishedRenamesComponent.record({ isFollowedOnly: true, newPath: file.path, oldPath });
+    }
   }
 
   /**
@@ -2993,7 +3008,8 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
     // Each note is its own file, so the rewrites are independent; a few at a time keep the file system busy.
     const pending = [...snapshot];
     const postponedLinkUpdates: PostponedLinkUpdate[] = [];
-    await Promise.all(Array.from({ length: MOVE_MANY_REWRITE_CONCURRENCY }, async () => {
+    // All of them end before this does, because the caller forgets the renames after it.
+    const results = await Promise.allSettled(Array.from({ length: MOVE_MANY_REWRITE_CONCURRENCY }, async () => {
       for (let next = pending.pop(); next; next = pending.pop()) {
         const postponedLinkUpdate = await this.rewriteMovedReferencesOrGetPostponed(plan, ...next);
         if (postponedLinkUpdate) {
@@ -3002,6 +3018,10 @@ export class RenameDeleteHandlerComponent extends ComponentEx {
       }
     }));
     this.postponedLinkUpdatesComponent.postpone(postponedLinkUpdates);
+    const failure = results.find((result) => result.status === 'rejected');
+    if (failure) {
+      throw failure.reason;
+    }
   }
 
   /**

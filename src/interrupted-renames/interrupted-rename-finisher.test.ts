@@ -30,7 +30,10 @@ import {
   vi
 } from 'vitest';
 
-import type { PostponedLinkUpdatesComponent } from '../rename-delete-handler/postponed-link-updates-component.ts';
+import type {
+  PostponedLinkUpdate,
+  PostponedLinkUpdatesComponent
+} from '../rename-delete-handler/postponed-link-updates-component.ts';
 import type { FileRename } from './rename-history.ts';
 
 import { RenameJournal } from '../rename-delete-handler/rename-journal.ts';
@@ -79,6 +82,27 @@ function createFinisher(files: Record<string, string>): InterruptedRenameFinishe
 function findTarget(linkPath: string, sourcePath: string): null | TFile {
   const path = linkPath.startsWith('.') ? join(dirname(sourcePath), linkPath) : linkPath;
   return app.vault.getFiles().find((file) => [file.basename, file.name, file.path, file.path.replace(/\.md$/, '')].includes(path)) ?? null;
+}
+
+/**
+ * Finishes an interrupted rename in a vault too busy to read its canvas.
+ *
+ * @param content - The canvas.
+ * @returns The update that was left for later, with the vault no longer busy.
+ */
+async function postponeCanvas(content: string): Promise<PostponedLinkUpdate> {
+  vi.useFakeTimers();
+  const finisher = createFinisher({ 'board.canvas': content, 'new/alpha.md': '' });
+  const timeout = new Error(FILE_SYSTEM_TIMEOUT_MESSAGE);
+  const spies = [vi.spyOn(app.vault, 'read').mockRejectedValue(timeout), vi.spyOn(app.vault, 'cachedRead').mockRejectedValue(timeout)];
+  const finishPromise = finisher.finish([{ newPath: 'new/alpha.md', oldPath: 'old/alpha.md' }]);
+  await vi.runAllTimersAsync();
+  await finishPromise;
+  vi.useRealTimers();
+  for (const spy of spies) {
+    spy.mockRestore();
+  }
+  return ensureNonNullable(ensureNonNullable(postpone.mock.lastCall)[0][0]);
 }
 
 async function read(path: string): Promise<string> {
@@ -238,6 +262,50 @@ describe('InterruptedRenameFinisher', () => {
 
     expect(await read('holder.md')).toBe('[[alpha|x]]');
     expect(consoleError).toHaveBeenCalled();
+  });
+
+  it('should follow a canvas renamed while another one is read', async () => {
+    const content = JSON.stringify({ edges: [], nodes: [{ file: 'old/alpha.md', id: '1', type: 'file' }] });
+    const finisher = createFinisher({ 'a.canvas': content, 'b.canvas': content, 'new/alpha.md': '' });
+    const originalRead = app.vault.read.bind(app.vault);
+    vi.spyOn(app.vault, 'read').mockImplementation(async (file) => {
+      if (file.path === 'b.canvas' && !app.vault.getFileByPath('c.canvas')) {
+        await renameNow({ newPath: 'c.canvas', oldPath: 'a.canvas' });
+      }
+      return await originalRead(file);
+    });
+
+    await finisher.finish([{ newPath: 'new/alpha.md', oldPath: 'old/alpha.md' }]);
+
+    expect(await read('c.canvas')).toContain('new/alpha.md');
+    expect(await read('b.canvas')).toContain('new/alpha.md');
+  });
+
+  it('should read a canvas later when the vault is too busy for it', async () => {
+    const update = await postponeCanvas('{ "edges": [], "nodes": [{ "file": "old/alpha.md", "id": "1", "type": "file" }] }');
+    expect(update.getNotePath()).toBe('board.canvas');
+
+    await renameNow({ newPath: 'board-2.canvas', oldPath: 'board.canvas' });
+    await renameNow({ newPath: 'newer/alpha.md', oldPath: 'new/alpha.md' });
+    const process = vi.spyOn(app.vault, 'process').mockRejectedValueOnce(new Error('the try failed'));
+    await expect(update.update(new AbortController().signal)).rejects.toThrow();
+    process.mockRestore();
+    await renameNow({ newPath: 'newest/alpha.md', oldPath: 'newer/alpha.md' });
+    await update.update(new AbortController().signal);
+
+    expect(update.getNotePath()).toBe('board-2.canvas');
+    expect(await read('board-2.canvas')).toContain('newest/alpha.md');
+  });
+
+  it('should leave a canvas read later alone when no link in it is broken, or when it is gone', async () => {
+    const update = await postponeCanvas('{ "edges": [], "nodes": [{ "file": "new/alpha.md", "id": "1", "type": "file" }] }');
+    const process = vi.spyOn(app.vault, 'process');
+
+    await update.update(new AbortController().signal);
+    await app.vault.delete(ensureNonNullable(app.vault.getFileByPath('board.canvas')));
+    await update.update(new AbortController().signal);
+
+    expect(process).not.toHaveBeenCalled();
   });
 
   it('should go on with the other notes when one cannot be written', async () => {

@@ -23,7 +23,8 @@ import type {
 import type { ResourceLockComponent } from '@mnaoumov/obsidian-lib/resource-lock';
 import type {
   App,
-  Reference
+  Reference,
+  TFile
 } from 'obsidian';
 
 import { getCanvasReferences } from '@mnaoumov/obsidian-lib/canvas';
@@ -77,6 +78,23 @@ interface InterruptedRenameFinisherConstructorParams {
   readonly resourceLockComponent: null | ResourceLockComponent;
   readonly shouldShowNotice: () => boolean;
   readonly shouldUpdateFileNameAliases: () => boolean | null;
+}
+
+interface InterruptedRenameFinisherResolveLinksParams {
+  /**
+   * Follows the renamed files through the renames made since the plugin loaded.
+   */
+  readonly cursor: RenameJournalCursor;
+
+  /**
+   * The links to look up, by note.
+   */
+  readonly noteReferences: readonly NoteReferences[];
+
+  /**
+   * The renames that were cut short, oldest first.
+   */
+  readonly renames: readonly FileRename[];
 }
 
 interface InterruptedRenameFinisherUpdateNoteLinksParams {
@@ -168,22 +186,28 @@ export class InterruptedRenameFinisher {
     }
   }
 
-  private async collectReferences(): Promise<NoteReferences[]> {
-    const canvases: NoteReferences[] = [];
+  private async collectReferences(renames: readonly FileRename[]): Promise<NoteReferences[]> {
+    const canvasReferences = new Map<TFile, readonly Reference[]>();
     if (this.app.internalPlugins.getEnabledPluginById(InternalPluginName.Canvas)) {
       for (const file of this.app.vault.getFiles()) {
         if (!isCanvasFile(file)) {
           continue;
         }
         try {
-          const references = await retryOnFileSystemTimeout({
-            abortSignal: this.abortSignal,
-            operationFunction: () => getCanvasReferences(this.app, file),
-            operationName: `Read ${file.path}`
-          });
-          canvases.push({ notePath: file.path, references });
+          canvasReferences.set(
+            file,
+            await retryOnFileSystemTimeout({
+              abortSignal: this.abortSignal,
+              operationFunction: () => getCanvasReferences(this.app, file),
+              operationName: `Read ${file.path}`
+            })
+          );
         } catch (error) {
           this.abortSignal.throwIfAborted();
+          if (isFileSystemTimeoutError(error)) {
+            this.postponeCanvas(file, renames);
+            continue;
+          }
           printError(new Error(`Failed to look for links of an interrupted rename in ${file.path}`, { cause: error }));
         }
       }
@@ -194,6 +218,8 @@ export class InterruptedRenameFinisher {
       const cache = this.app.metadataCache.getFileCache(file);
       return { notePath: file.path, references: cache ? getReferences({ cache }) : [] };
     });
+    // Their paths are taken only now too, because a canvas can be renamed while the others are read.
+    const canvases = [...canvasReferences].map(([file, references]): NoteReferences => ({ notePath: file.path, references }));
     return [...notes, ...canvases];
   }
 
@@ -219,10 +245,10 @@ export class InterruptedRenameFinisher {
     await ensureMetadataCacheReady(this.app);
     this.abortSignal.throwIfAborted();
 
-    const noteReferences = await this.collectReferences();
+    const noteReferences = await this.collectReferences(renames);
     this.abortSignal.throwIfAborted();
 
-    const noteLinksMap = this.resolveLinks(renames, noteReferences);
+    const noteLinksMap = this.resolveLinks({ cursor: this.renameJournalCursor, noteReferences, renames });
     // Everything found names paths as of now, so only the renames from here on are followed.
     this.renameJournalCursor.advance();
 
@@ -249,15 +275,47 @@ export class InterruptedRenameFinisher {
   }
 
   /**
+   * Leaves a canvas that the vault is too busy to read for later. Its links are not known yet, so the later try looks
+   * them up as well.
+   *
+   * @param file - The canvas.
+   * @param renames - The renames that were cut short, oldest first.
+   */
+  private postponeCanvas(file: TFile, renames: readonly FileRename[]): void {
+    const cursor = this.renameJournalCursor.fork();
+    const noteLinksMap = new Map<string, NoteLinks>();
+    this.postponedLinkUpdatesComponent.postpone([{
+      dispose: cursor.dispose,
+      getNotePath: (): string => file.path,
+      update: async (abortSignal): Promise<void> => {
+        if (file.deleted) {
+          return;
+        }
+        if (noteLinksMap.size === 0) {
+          const references = await getCanvasReferences(this.app, file);
+          abortSignal.throwIfAborted();
+          for (const [notePath, noteLinks] of this.resolveLinks({ cursor, noteReferences: [{ notePath: file.path, references }], renames })) {
+            noteLinksMap.set(notePath, noteLinks);
+          }
+          cursor.advance();
+        }
+        for (const [initialNotePath, noteLinks] of noteLinksMap) {
+          await this.updateNoteLinks({ abortSignal, cursor, initialNotePath, noteLinks });
+        }
+      }
+    }]);
+  }
+
+  /**
    * Looks up what every link that leads nowhere named before the renames.
    *
    * All of it runs at once, with no `await`, so nothing else sees the stand-in files.
    *
-   * @param renames - The renames, oldest first.
-   * @param noteReferences - The links of every note and canvas.
+   * @param params - The renames and the links.
    * @returns The links to rewrite, by note.
    */
-  private resolveLinks(renames: readonly FileRename[], noteReferences: readonly NoteReferences[]): Map<string, NoteLinks> {
+  private resolveLinks(params: InterruptedRenameFinisherResolveLinksParams): Map<string, NoteLinks> {
+    const { cursor, noteReferences, renames } = params;
     const danglingReferences = noteReferences
       .map(({ notePath, references }): NoteReferences => ({
         notePath,
@@ -265,7 +323,7 @@ export class InterruptedRenameFinisher {
       }))
       .filter(({ references }) => references.length > 0);
 
-    const history = new RenameHistory({ followLaterRenames: this.renameJournalCursor.resolve, renames });
+    const history = new RenameHistory({ followLaterRenames: cursor.resolve, renames });
     const standIns = history.getOldPaths()
       .map((pathOrFile) => getFile({ app: this.app, pathOrFile, shouldIncludeNonExisting: true }));
     using _registration = registerFiles(this.app, standIns);

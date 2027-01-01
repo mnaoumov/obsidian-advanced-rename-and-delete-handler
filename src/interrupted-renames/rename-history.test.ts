@@ -45,6 +45,17 @@ describe('RenameHistory', () => {
     expect(history.getFormerPaths('second.md')).toEqual(['a.md', 'other.md']);
   });
 
+  it('should follow a rename that is not the plugin\'s to update, without listing the path it left', () => {
+    const history = createHistory([
+      { newPath: 'b.md', oldPath: 'a.md' },
+      { isFollowedOnly: true, newPath: 'ignored/b.md', oldPath: 'b.md' }
+    ]);
+
+    expect(history.getCurrentPath('a.md')).toBe('ignored/b.md');
+    expect(history.getFormerPaths('ignored/b.md')).toEqual(['b.md', 'a.md']);
+    expect(history.getOldPaths()).toEqual(['a.md']);
+  });
+
   it('should follow the renames made after the listed ones', () => {
     const history = createHistory(
       [{ newPath: 'b.md', oldPath: 'a.md' }],

@@ -10,19 +10,20 @@ A folder rename moves every file at once, and the links follow note by note. All
 2. **Work holds it.** A rename job, `runInBatch`, `moveMany` and a postponed link update each take a `hold()`, and the record is cleared when the last one is released. New work that rewrites links after a rename must take a hold too, or the record is gone before it is done. An unload releases nothing, because it cuts the work short.
 3. **Nothing waits for the write.** A store that hangs must not hold a rename up, and one that fails costs only the record, with a `console.warn`. A rename in the last milliseconds before a crash can therefore be missed.
 
-Only renames the plugin handles are recorded: with `shouldHandleRenames` off the links are Obsidian's.
+Only renames whose links the plugin updates start a record: with `shouldHandleRenames` off the links are Obsidian's. Any other rename made while a record is held, such as one into an ignored folder, is written down with `isFollowedOnly`. The recovery then knows where a file recorded before it went, and leaves the links to the path it left alone.
 
 ## The recovery: only links that lead nowhere
 
 `interrupted-rename-finisher.ts` runs on every load, once the layout and the metadata cache are ready. It does not know which links were updated already, so it never touches one that resolves. Each link that leads nowhere is looked up again with a stand-in file registered at every path the renames left. Obsidian's own lookup then says which file it named, first from where its note is now, then from where the note was. All of that runs without an `await`, so nothing else sees the stand-ins. Running it twice is safe, which is what makes an interrupted recovery harmless.
 
-Each note is then rewritten in its own queue item, so a rename made meanwhile gets its turn, and the rename journal follows both the note and the target. A note the vault is too busy for goes to `PostponedLinkUpdatesComponent` like any other. One notice at the end says how many links were updated, unless `shouldShowLinkUpdateNotice` is off.
+Each note is then rewritten in its own queue item, so a rename made meanwhile gets its turn, and the rename journal follows both the note and the target. A note the vault is too busy for goes to `PostponedLinkUpdatesComponent` like any other, and so does a canvas that could not even be read. One notice at the end says how many links were updated, unless `shouldShowLinkUpdateNotice` is off.
 
 What it does not do:
 
 1. An attachment that had not been moved to its note's new folder stays where it is. The links to it are made to lead there.
 2. A link that still resolves is left alone, even to the wrong file. That covers the old letter case after a case-only rename, and an old name that another file has taken.
-3. The follow-ups of `RenameBatchComponent` (HTML paths, Bases, paths in properties, the warning about plugin settings) are lost with an interruption as before. See [rename-follow-ups.md](rename-follow-ups.md).
+3. A link typed after a rename was done, to the name the file had before, is taken for a leftover if other work still held the record when Obsidian closed. The record is cleared as a whole, never rename by rename.
+4. The follow-ups of `RenameBatchComponent` (HTML paths, Bases, paths in properties, the warning about plugin settings) are lost with an interruption as before. See [rename-follow-ups.md](rename-follow-ups.md).
 
 ## The suite stops the plugin at a chosen write
 
