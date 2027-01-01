@@ -17,6 +17,10 @@ import {
   vi
 } from 'vitest';
 
+import type {
+  UnfinishedRenamesComponent,
+  UnfinishedRenamesHold
+} from '../interrupted-renames/unfinished-renames-component.ts';
 import type { PostponedLinkUpdate } from './postponed-link-updates-component.ts';
 
 import {
@@ -37,6 +41,8 @@ interface UpdateMock extends PostponedLinkUpdate {
 }
 
 let component: PostponedLinkUpdatesComponent;
+let hold: Mock<UnfinishedRenamesComponent['hold']>;
+let releaseHold: Mock<UnfinishedRenamesHold['release']>;
 let showNotice: Mock<PluginNoticeComponent['showNotice']>;
 
 /**
@@ -81,7 +87,12 @@ function timeout(): Error {
 beforeEach(() => {
   vi.useFakeTimers();
   showNotice = vi.fn<PluginNoticeComponent['showNotice']>();
-  component = new PostponedLinkUpdatesComponent({ pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice }) });
+  releaseHold = vi.fn<UnfinishedRenamesHold['release']>();
+  hold = vi.fn<UnfinishedRenamesComponent['hold']>(() => ({ release: releaseHold }));
+  component = new PostponedLinkUpdatesComponent({
+    pluginNoticeComponent: strictProxy<PluginNoticeComponent>({ showNotice }),
+    unfinishedRenamesComponent: strictProxy<UnfinishedRenamesComponent>({ hold })
+  });
   component.load();
 });
 
@@ -181,6 +192,33 @@ describe('PostponedLinkUpdatesComponent', () => {
     expect(consoleError).toHaveBeenCalled();
     expect(update.dispose).toHaveBeenCalledOnce();
     expect(showNotice).toHaveBeenCalledOnce();
+  });
+
+  it('should keep the renames recorded until the last update went through', async () => {
+    const alpha = createUpdate('alpha.md');
+    const bravo = createUpdate('bravo.md');
+    bravo.update.mockRejectedValueOnce(timeout());
+    component.postpone([alpha]);
+    component.postpone([bravo]);
+    expect(hold).toHaveBeenCalledOnce();
+
+    await vi.advanceTimersByTimeAsync(POSTPONED_LINK_UPDATE_DELAY_IN_MILLISECONDS);
+    expect(alpha.dispose).toHaveBeenCalledOnce();
+    expect(releaseHold).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(2 * POSTPONED_LINK_UPDATE_DELAY_IN_MILLISECONDS);
+    expect(releaseHold).toHaveBeenCalledOnce();
+
+    component.postpone([createUpdate('charlie.md')]);
+    expect(hold).toHaveBeenCalledTimes(2);
+  });
+
+  it('should keep the renames recorded when the unload cuts the updates short', () => {
+    component.postpone([createUpdate('alpha.md')]);
+
+    component.unload();
+
+    expect(releaseHold).not.toHaveBeenCalled();
   });
 
   it('should release every update on unload', () => {
