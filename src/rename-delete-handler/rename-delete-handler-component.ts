@@ -3452,6 +3452,11 @@ function getBacklinkLookupPath(oldPath: string, currentPath: string): string {
  * too busy for that, the links Obsidian has indexed are the answer, because a rename that knows most of its links is
  * better than one that rewrites none.
  *
+ * The indexed links are the answer as well for a path the vault lists no file at any more. A note and its attachment
+ * folder moved together outside Obsidian are reported one after the other, so an attachment can leave its path between
+ * the plan of the moves and this lookup, and the library throws `File not found` for it. That error ended the whole job
+ * and left the links to the renamed note as they were.
+ *
  * @param app - The Obsidian app instance.
  * @param pathOrFile - The file, or its path.
  * @returns The links to it, by linking note.
@@ -3464,7 +3469,7 @@ async function getBacklinksOrIndexed(app: App, pathOrFile: string | TFile): Prom
     });
     return backlinks.data;
   } catch (error) {
-    if (!isFileSystemTimeoutError(error)) {
+    if (!isFileSystemTimeoutError(error) && getFileOrNull({ app, pathOrFile })) {
       throw error;
     }
     return getBacklinksForFileOrPath(app, pathOrFile).data;
