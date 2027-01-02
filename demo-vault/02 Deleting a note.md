@@ -9,14 +9,14 @@ Every option here that deletes something is **off by default**. Read what a butt
 - `shouldHandleDeletions`
   - whether deleting a note also deletes the attachments only that note referenced. An attachment another note still points at is never deleted — that case is [03 Shared attachments](<./03 Shared attachments.md>).
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Delete attachments along with their note
 ---
 await require('/demoSetup.ts').changeSettings(app, { shouldHandleDeletions: true });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Leave attachments behind (the default)
 ---
@@ -40,14 +40,14 @@ A note can link to files that are not really its attachments: an index or report
 - `shouldDeleteOnlyAttachmentsInAttachmentFolder`
   - Off — the default — deletes every file only the note referenced, wherever it lives. On deletes only those inside the note's attachment folder, and leaves a file elsewhere in the vault alone. When the attachment folder is the vault root, only the files directly in the root count.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Delete only files in the attachment folder
 ---
 await require('/demoSetup.ts').changeSettings(app, { shouldDeleteOnlyAttachmentsInAttachmentFolder: true });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Delete linked files wherever they live (the default)
 ---
@@ -63,21 +63,21 @@ The deletion can also stop and ask. A dialog lists every file it would delete, w
 - `attachmentDeletionConfirmationMode`
   - `Never` — the default — deletes without asking. `Always` asks whenever at least one file would be deleted. `When more than the threshold` asks only when more files than `attachmentDeletionConfirmationThreshold` (10 by default) would be deleted.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Ask before deleting attachments
 ---
 await require('/demoSetup.ts').changeSettings(app, { attachmentDeletionConfirmationMode: 'always' });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Ask only when more than 10 files would go
 ---
 await require('/demoSetup.ts').changeSettings(app, { attachmentDeletionConfirmationMode: 'whenMoreThanThreshold', attachmentDeletionConfirmationThreshold: 10 });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Never ask (the default)
 ---
@@ -95,14 +95,14 @@ Deleting a folder of notes shows one notice for all of them. It names only the a
 - `shouldShowAttachmentDeletionNotice`
   - On, the default, shows that notice. Off shows nothing.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Name the deleted attachments in a notice (the default)
 ---
 await require('/demoSetup.ts').changeSettings(app, { shouldShowAttachmentDeletionNotice: true });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Delete attachments without a notice
 ---
@@ -120,14 +120,14 @@ Deleting the last file in a folder leaves the folder sitting there. What should 
 - `emptyFolderBehavior`
   - `Keep` leaves the empty folder alone — the default, and the only option that removes nothing. `Delete` removes the folder. `Delete with empty parents` removes it and then walks upward, removing any parent the deletion has just emptied as well.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Delete folders a deletion empties
 ---
 await require('/demoSetup.ts').changeSettings(app, { emptyFolderBehavior: 'Delete' });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Keep empty folders (the default)
 ---
@@ -141,14 +141,14 @@ The folder the deleted note itself sat in is a different case. It is usually a f
 - `shouldDeleteEmptyNoteFolders`
   - Off — the default — keeps the note's own folder even when the deletion leaves it empty. On applies **Empty folder behavior** to that folder too.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Also delete the note's own folder when it is left empty
 ---
 await require('/demoSetup.ts').changeSettings(app, { emptyFolderBehavior: 'Delete', shouldDeleteEmptyNoteFolders: true });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Keep the note's own folder (the default)
 ---
@@ -167,14 +167,14 @@ It sweeps whatever **Empty folder behavior** is set to, `Keep` included. That se
 
 What it does leave alone: any folder still holding a file — including a file you cannot see, such as a `.DS_Store` — and anything your include and exclude lists put out of the plugin's reach ([05 Limiting the scope](<./05 Limiting the scope.md>)). The folders go to your trash, wherever Obsidian is configured to put it, so a sweep can be undone.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Make some empty folders to find
 ---
 await require('/demoSetup.ts').createEmptyFolders(app);
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Sweep every empty folder in the vault
 ---
@@ -190,14 +190,14 @@ Moving a note can send an attachment into a folder that already holds a file of 
 - `shouldDeleteConflictingAttachments`
   - whether the file already sitting at the destination is replaced. Off by default, in which case the arriving attachment is renamed instead and both files survive.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Replace a file at the destination
 ---
 await require('/demoSetup.ts').changeSettings(app, { shouldDeleteConflictingAttachments: true });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Rename the arriving file instead (the default)
 ---
@@ -210,7 +210,7 @@ Manual equivalent: toggle **Should delete conflicting attachments** in the plugi
 
 Deletions go to your trash, wherever Obsidian is configured to put it, so a note this page removes comes back from there rather than from a button.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Show me the vault as it is now
 ---

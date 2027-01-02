@@ -13,7 +13,7 @@ An entry is one of three forms, and every one of them matches case-insensitively
 - a glob, such as `*.pdf`, `Attachments/**/*.pdf` or `tmp*/`. A glob with no `/` matches a name at any depth, and one ending in `/` matches folders only. Escape `*`, `?` or `[` with `\` to match it literally;
 - a `/regular expression/flags` between slashes.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Leave the Archive folder alone
 ---
@@ -22,14 +22,14 @@ await require('/demoSetup.ts').changeSettings(app, { excludePaths: ['Archive'] }
 
 With that set, move the target note into `Archive/` from [01 Renaming a note](<./01 Renaming a note.md>) and watch nothing follow it. Then put it back:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Handle the whole vault again (the default)
 ---
 await require('/demoSetup.ts').changeSettings(app, { excludePaths: [] });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Put everything back where it started
 ---

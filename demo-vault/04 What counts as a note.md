@@ -7,14 +7,14 @@ An `Excalidraw` drawing is usually stored as `.excalidraw.md`. By extension it i
 - `treatAsAttachmentExtensions`
   - the entries that make a file an attachment regardless of what its extension would otherwise say. An entry is a file ending, or a `property:name` / `property:name=value` match against the note's properties (the YAML frontmatter at the top of the note). Both `.excalidraw.md` and `property:excalidraw-plugin` are there by default: the second is how `Excalidraw` itself recognizes a drawing, so one saved as a plain `.md` still counts.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Also treat .canvas.md as an attachment
 ---
 await require('/demoSetup.ts').changeSettings(app, { treatAsAttachmentExtensions: ['.excalidraw.md', 'property:excalidraw-plugin', '.canvas.md'] });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Back to the default
 ---

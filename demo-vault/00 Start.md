@@ -20,7 +20,7 @@ It does that only once you ask it to. A fresh install changes nothing. The notic
 
 **Your first success:** the grey rectangle below with a caption on it is a **code button**. **Clicking it runs the code it contains**, and the result appears underneath it. The `</>` toggle beside the caption reveals the source, so you can always read what a button is about to do before you press it. Press this one — it prints the vault as it stands right now, and every other page uses the same button to show you what changed.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Show me the vault as it is now
 ---
@@ -31,7 +31,7 @@ You should see `Archive/`, `Notes/`, and a `_attachments` folder holding `pictur
 
 If a demo leaves the vault somewhere you did not intend, this puts the movable parts back:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Put everything back where it started
 ---

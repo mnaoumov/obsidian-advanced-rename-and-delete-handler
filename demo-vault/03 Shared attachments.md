@@ -8,14 +8,14 @@ Two notes share one image: [Illustrated note](<./Notes/Illustrated note.md>), wh
 
 Deleting the owner never deletes an attachment another note still points at, whatever the settings say. Turn deletion handling on and try it:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Turn deletion handling on
 ---
 await require('/demoSetup.ts').changeSettings(app, { shouldHandleDeletions: true });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Delete the note that owns the picture
 ---
@@ -32,14 +32,14 @@ By default the picture stays exactly where the deleted note had put it — in a 
 - `shouldRescueSharedAttachments`
   - whether a surviving attachment is moved into the adopting note's attachment folder, rather than left behind.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Move survivors to the note that still uses them
 ---
 await require('/demoSetup.ts').changeSettings(app, { shouldRescueSharedAttachments: true });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Leave survivors where they are (the default)
 ---
@@ -65,14 +65,14 @@ With a single surviving note there is nothing to decide. With several, the plugi
 - `notePriorities`
   - an ordered list, highest priority first. An entry is an extension such as `.md`, a `property:name=value` match against a note's properties, or a `/regular expression/`. An empty list, or a tie between two notes of equal rank, means the list settles nothing.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Prefer plain notes over drawings
 ---
 await require('/demoSetup.ts').changeSettings(app, { notePriorities: ['.md', '.excalidraw.md'] });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Express no preference (the default)
 ---
@@ -90,14 +90,14 @@ The dialog names the attachment, lists the notes keeping it alive as links you c
 - `rescueAttachmentUsedByMultipleNotesMode`
   - `prompt` — ask, which is the default. `skip` — leave the attachment where it is without asking, which is what the plugin did before the dialog existed.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Ask which note adopts it (the default)
 ---
 await require('/demoSetup.ts').changeSettings(app, { rescueAttachmentUsedByMultipleNotesMode: 'prompt' });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Leave it in place, without asking
 ---
