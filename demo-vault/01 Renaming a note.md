@@ -8,7 +8,7 @@ Two notes are involved: [Target note](<./Notes/Target note.md>), which gets rena
 
 Installing this plugin changes nothing on its own: renames stay with Obsidian until you switch the plugin's handling on. That is deliberate. Other plugins ask you to install this one, and being asked to install something should never change how your vault behaves. Switch on the two behaviors this page shows:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Turn on rename handling (off by default)
 ---
@@ -21,7 +21,7 @@ Manual equivalent: turn on **Should handle renames** and **Should rename attachm
 
 Open [Points at the target](<./Notes/Points at the target.md>) in a second pane, then press this:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Rename the target note
 ---
@@ -31,7 +31,7 @@ console.log(require('/demoSetup.ts').printVaultTree(app));
 
 Both links now point at `Target note renamed.md`. Notice what did **not** change: the second link still reads "the note this demo keeps moving", because that was text somebody wrote rather than the note's name.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Rename it back
 ---
@@ -50,14 +50,14 @@ A rename of a large folder takes a while, because every link in it is rewritten.
 
 Turn the alias rewriting off and rename again to see the first link keep the old name as its text:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Stop rewriting link text
 ---
 await require('/demoSetup.ts').changeSettings(app, { shouldUpdateFileNameAliases: false });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Rewrite link text again (the default)
 ---
@@ -69,14 +69,14 @@ Each rename above ended with a notice from this plugin saying how many links it 
 - `shouldShowLinkUpdateNotice`
   - whether a rename or move that updated links ends with that notice. On by default.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Stop the link update notice
 ---
 await require('/demoSetup.ts').changeSettings(app, { shouldShowLinkUpdateNotice: false });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Show the link update notice again (the default)
 ---
@@ -87,7 +87,7 @@ await require('/demoSetup.ts').changeSettings(app, { shouldShowLinkUpdateNotice:
 
 Moving a note to another folder is a rename as far as Obsidian is concerned, and the files that belong to that note should go with it. The destination is `Archive/`, which already holds one note — [Kept](<./Archive/Kept.md>) — so the folder exists before anything moves into it.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Move the target note into Archive
 ---
@@ -95,7 +95,7 @@ await require('/demoSetup.ts').moveTargetToArchive(app);
 console.log(require('/demoSetup.ts').printVaultTree(app));
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Move it back out of Archive
 ---
@@ -117,14 +117,14 @@ When a note keeps its files in a folder of its own, say `assets/Note/`, moving t
 - `emptyFolderBehavior`
   - `Keep` leaves the empty folder alone — the default. `Delete` removes the folder the files left. `Delete with empty parents` also removes every folder above it that is left empty, so both `assets/Note/` and `assets/` go.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Delete folders a move empties, with their empty parents
 ---
 await require('/demoSetup.ts').changeSettings(app, { emptyFolderBehavior: 'DeleteWithEmptyParents' });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Keep empty folders (the default)
 ---
@@ -141,14 +141,14 @@ Obsidian updates wikilinks and markdown links on a rename, and nothing else. Two
 
 [Framed picture](<./Notes/Framed picture.md>) shows the picture through `<img src="./_attachments/picture.png" width="120">`, which Obsidian renders but never rewrites. Turn the rewrite on, rename the picture, and read the note:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Turn on HTML link updates (off by default)
 ---
 await require('/demoSetup.ts').changeSettings(app, { shouldUpdateHtmlLinks: true });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Rename the picture
 ---
@@ -156,7 +156,7 @@ await require('/demoSetup.ts').renamePicture(app);
 console.log(await require('/demoSetup.ts').readFramedNote(app));
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Rename the picture back
 ---
@@ -164,7 +164,7 @@ await require('/demoSetup.ts').restoreVault(app);
 console.log(await require('/demoSetup.ts').readFramedNote(app));
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Turn HTML link updates off again (the default)
 ---
@@ -182,14 +182,14 @@ Manual equivalent: turn on **Should update HTML links**, rename `Notes/_attachme
 
 Obsidian never updates the filters and formulas of a base either. [Links to the target](<./Notes/Links to the target.base>) lists the notes that link the target note through `file.hasLink(link("Target note"))`, and renaming the note leaves that filter naming a note that is gone, so the base comes back empty. Turn the rewrite on, rename the note, and read the base:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Turn on Bases reference updates (off by default)
 ---
 await require('/demoSetup.ts').changeSettings(app, { shouldUpdateBasesReferences: true });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Rename the target note the base links
 ---
@@ -197,7 +197,7 @@ await require('/demoSetup.ts').renameTargetNote(app);
 console.log(await require('/demoSetup.ts').readLinksBase(app));
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Rename the note the base links back
 ---
@@ -205,7 +205,7 @@ await require('/demoSetup.ts').restoreVault(app);
 console.log(await require('/demoSetup.ts').readLinksBase(app));
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Turn Bases reference updates off again (the default)
 ---
@@ -221,14 +221,14 @@ Manual equivalent: turn on **Should update references inside Bases**, rename `No
 
 Obsidian updates a property only when its value is a link. [Cites the target by path](<./Notes/Cites the target by path.md>) names the target in its `source` property as a bare path, `Notes/Target note.md`, so renaming the note leaves that value naming a note that is gone. Turn the rewrite on, rename the note, and read the citing note:
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Turn on property path updates (off by default)
 ---
 await require('/demoSetup.ts').changeSettings(app, { shouldUpdateFrontmatterPaths: true });
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Rename the target note the property names
 ---
@@ -236,7 +236,7 @@ await require('/demoSetup.ts').renameTargetNote(app);
 console.log(await require('/demoSetup.ts').readCitingNote(app));
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Rename the note the property names back
 ---
@@ -244,7 +244,7 @@ await require('/demoSetup.ts').restoreVault(app);
 console.log(await require('/demoSetup.ts').readCitingNote(app));
 ```
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Turn property path updates off again (the default)
 ---

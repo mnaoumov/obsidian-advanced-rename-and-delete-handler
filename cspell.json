@@ -15,6 +15,7 @@
     "backlinks",
     "basenames",
     "Behaviour",
+    "codescript",
     "commitlint",
     "contenteditable",
     "domutils",
