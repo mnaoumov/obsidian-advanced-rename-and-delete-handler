@@ -14,7 +14,7 @@ interface RewriteParams {
    */
   readonly filesNow: readonly string[];
   readonly newNotePath?: string;
-  readonly oldNotePath?: string;
+  readonly oldNotePaths?: readonly string[];
   readonly renames: Readonly<Record<string, string>>;
 }
 
@@ -31,7 +31,7 @@ function createContext(params: RewriteParams): HtmlPathRewriteContext {
   return {
     existsNow: (path) => filesNow.has(path),
     newNotePath: notePath,
-    oldNotePath: params.oldNotePath ?? notePath,
+    oldNotePaths: params.oldNotePaths ?? [notePath],
     renames: new Map(Object.entries(params.renames)),
     resolveNow: (linkpath) => [...filesNow].find((path) => path === linkpath || path.endsWith(`/${linkpath}`) || path === `${linkpath}.md` || path.endsWith(`/${linkpath}.md`)) ?? null,
     shortestLinkpath: (targetPath, _sourcePath, shouldKeepMdExtension): string => {
@@ -88,7 +88,7 @@ describe('rewriteHtmlPathReferences', () => {
     const params: RewriteParams = {
       filesNow: ['archive/deep/note.md', 'notes/sub/x.png'],
       newNotePath: 'archive/deep/note.md',
-      oldNotePath: 'notes/note.md',
+      oldNotePaths: ['notes/note.md'],
       renames: { 'notes/note.md': 'archive/deep/note.md' }
     };
 
@@ -102,6 +102,23 @@ describe('rewriteHtmlPathReferences', () => {
 
     it('should leave a value that still resolves', () => {
       expect(rewrite('<img src="x.png"> <img src="notes/sub/x.png">', params)).toBe('<img src="x.png"> <img src="notes/sub/x.png">');
+    });
+  });
+
+  describe('when the note moved more than once', () => {
+    const params: RewriteParams = {
+      filesNow: ['c/note.md', 'a/one.png', 'a/both.png', 'b/both.png'],
+      newNotePath: 'c/note.md',
+      oldNotePaths: ['a/note.md', 'b/note.md'],
+      renames: { 'a/note.md': 'c/note.md', 'b/note.md': 'c/note.md' }
+    };
+
+    it('should read a relative path from the one folder that had the file', () => {
+      expect(rewrite('<img src="./one.png">', params)).toBe('<img src="../a/one.png">');
+    });
+
+    it('should leave a relative path that names a file in more than one of its folders', () => {
+      expect(rewrite('<img src="./both.png">', params)).toBe('<img src="./both.png">');
     });
   });
 

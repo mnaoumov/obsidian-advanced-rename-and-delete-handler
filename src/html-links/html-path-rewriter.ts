@@ -20,9 +20,10 @@ export interface HtmlPathRewriteContext {
   readonly newNotePath: string;
 
   /**
-   * The note's path before the batch: the same as {@link newNotePath} unless the note itself moved.
+   * The note's path before the batch: the same as {@link newNotePath} unless the note itself moved. More than one when
+   * it moved more than once before an interruption, because nothing says from which of them a value was written.
    */
-  readonly oldNotePath: string;
+  readonly oldNotePaths: readonly string[];
 
   /**
    * The batch's renames, old path to new path, files only.
@@ -119,8 +120,8 @@ function didExistBefore(path: string, context: HtmlPathRewriteContext, newPaths:
   return context.renames.has(path) || (context.existsNow(path) && !newPaths.has(path));
 }
 
-function findOldTarget(linkpath: string, context: HtmlPathRewriteContext): null | OldTarget {
-  const oldFolder = getFolder(context.oldNotePath);
+function findOldTarget(linkpath: string, oldNotePath: string, context: HtmlPathRewriteContext): null | OldTarget {
+  const oldFolder = getFolder(oldNotePath);
   const newPaths = new Set(context.renames.values());
   function didExistBeforeBatch(path: string): boolean {
     return didExistBefore(path, context, newPaths);
@@ -189,17 +190,24 @@ function getNewValue(reference: HtmlPathReference, context: HtmlPathRewriteConte
     return null;
   }
 
-  const oldTarget = findOldTarget(decodedPath, context);
-  if (oldTarget === null) {
+  const newPathTexts = new Set<string>();
+  for (const oldNotePath of context.oldNotePaths) {
+    const oldTarget = findOldTarget(decodedPath, oldNotePath, context);
+    if (oldTarget === null) {
+      continue;
+    }
+
+    const newTargetPath = context.renames.get(oldTarget.path) ?? oldTarget.path;
+    if (context.existsNow(newTargetPath)) {
+      newPathTexts.add(getNewPathText(oldTarget, decodedPath, newTargetPath, context));
+    }
+  }
+
+  const [newPathText] = newPathTexts;
+  if (newPathText === undefined || newPathTexts.size > 1) {
     return null;
   }
 
-  const newTargetPath = context.renames.get(oldTarget.path) ?? oldTarget.path;
-  if (!context.existsNow(newTargetPath)) {
-    return null;
-  }
-
-  const newPathText = getNewPathText(oldTarget, decodedPath, newTargetPath, context);
   const newValue = (isEncoded ? encodeURI(newPathText) : newPathText) + suffix;
   if (newValue === reference.rawValue) {
     return null;

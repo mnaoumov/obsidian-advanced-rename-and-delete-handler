@@ -13,6 +13,18 @@ function createHistory(renames: readonly FileRename[], laterRenames: ReadonlyMap
 }
 
 describe('RenameHistory', () => {
+  it('should call a path ambiguous only when files that are in different places now left it', () => {
+    const history = createHistory([
+      { newPath: 'c.md', oldPath: 'b.md' },
+      { newPath: 'b.md', oldPath: 'a.md' },
+      { newPath: 'a.md', oldPath: 'b.md' },
+      { newPath: 'd.md', oldPath: 'a.md' }
+    ]);
+
+    expect(history.isAmbiguous('a.md')).toBe(false);
+    expect(history.isAmbiguous('b.md')).toBe(true);
+  });
+
   it('should know nothing of a file that was not renamed', () => {
     const history = createHistory([{ newPath: 'b.md', oldPath: 'a.md' }]);
 

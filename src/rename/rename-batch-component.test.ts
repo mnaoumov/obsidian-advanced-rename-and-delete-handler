@@ -51,6 +51,7 @@ let layoutReadyCallbacks: (() => void)[] | null;
 let listeners: RenameListener[];
 let records: Map<string, unknown>;
 let settings: PluginSettings;
+let whenLoadedFromFile: Mock<PluginSettingsComponent['whenLoadedFromFile']>;
 
 /**
  * Stands in for the device-local store, which outlives the component like the real one outlives the plugin.
@@ -95,7 +96,7 @@ function createComponent(handlers: readonly RenameBatchHandler[]): RenameBatchCo
     app,
     handlers,
     openStore: (): Promise<UnfinishedRenamesStore> => Promise.resolve(store),
-    pluginSettingsComponent: castTo<PluginSettingsComponent>({ settings, whenLoadedFromFile: noopAsync })
+    pluginSettingsComponent: castTo<PluginSettingsComponent>({ settings, whenLoadedFromFile })
   });
   component.load();
   return component;
@@ -149,6 +150,7 @@ beforeEach(() => {
   records = new Map();
   settings = new PluginSettings();
   settings.shouldUpdateFrontmatterPaths = true;
+  whenLoadedFromFile = vi.fn<PluginSettingsComponent['whenLoadedFromFile']>().mockResolvedValue(undefined);
   vi.useFakeTimers();
 });
 
@@ -362,6 +364,50 @@ describe('RenameBatchComponent', () => {
       await settle();
 
       expect(handler).toHaveBeenCalledExactlyOnceWith(new Map([['a', 'b']]));
+    });
+
+    it('should lead a path that two files left to itself, because nothing says which one a text means', async () => {
+      await cutShort({ newPath: 'c', oldPath: 'b' }, { newPath: 'b', oldPath: 'a' }, { newPath: 'd', oldPath: 'b' });
+      setFiles('c', 'd');
+      const handler = createHandler();
+      createComponent([handler]);
+      await settle();
+
+      expect(handler).toHaveBeenCalledExactlyOnceWith(new Map([['a', 'd'], ['b', 'b']]));
+    });
+
+    it('should keep it for the next load when the settings cannot be read', async () => {
+      await cutShort({ newPath: 'b', oldPath: 'a' });
+      setFiles('b');
+      const handler = createHandler();
+      whenLoadedFromFile.mockRejectedValueOnce(new Error('The settings cannot be read.'));
+      const component = createComponent([handler]);
+      await settle();
+
+      expect(handler).not.toHaveBeenCalled();
+      expect(records.size).toBe(1);
+
+      component.unload();
+      createComponent([handler]);
+      await settle();
+
+      expect(handler).toHaveBeenCalledExactlyOnceWith(new Map([['a', 'b']]));
+      expect(records.size).toBe(0);
+    });
+
+    it('should leave the handlers that have not run to the next load when the plugin unloads', async () => {
+      const result = createDeferred<readonly TFile[]>();
+      const handler = createHandler();
+      const component = createComponent([vi.fn<RenameBatchHandler>(() => result.promise), handler]);
+      await settle();
+      fireRename('a', 'b');
+      await vi.advanceTimersByTimeAsync(RENAME_BATCH_DELAY_IN_MILLISECONDS);
+      component.unload();
+      result.resolve([]);
+      await settle();
+
+      expect(handler).not.toHaveBeenCalled();
+      expect(records.size).toBe(1);
     });
 
     it('should run no handler when nothing of it is left to do', async () => {

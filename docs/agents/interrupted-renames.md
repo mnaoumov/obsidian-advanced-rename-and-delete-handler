@@ -31,9 +31,10 @@ What it does not do:
 It is written only while at least one of the four settings is on. On the next load, once the settings, the layout and the metadata cache are ready, the handlers run over all of it as one batch:
 
 1. **Every path a file had is in that batch, not only the first.** With `a` renamed to `b` and then to `c`, the interrupted session may have rewritten a value to `b` already.
-2. **An old path that is taken again is left out.** The handlers for Bases and properties compare text, and nothing says which values they had reached. After `b` became `c` and `a` became `b`, a `b` in a note may be right as it is. So the values that named the first `b` can stay stale, and the settings warning does not name that path.
+2. **An old path that is taken again is left out.** The handlers for Bases and properties compare text, and nothing says which values they had reached. After `b` became `c` and `a` became `b`, a `b` in a note may be right as it is. So the values that named the first `b` can stay stale, and the settings warning does not name that path. A path that two files left in turn is ambiguous in the same way. It is mapped to itself, or a folder renamed above it would still move it.
 3. **The renames made since the load are followed**, because the live batch of those runs on its own and does not wait for the recovery.
-4. A value relative to the note's folder (HTML only) is read against the last folder the note left. In a note moved twice before the interruption, a value the first move broke can stay broken.
+4. A value relative to the note's folder (HTML only) is read against every folder the note left, and stays as it is when that gives more than one file.
+5. Settings that cannot be read leave the record for the next load.
 
 ## The suites
 

@@ -184,6 +184,8 @@ export class RenameBatchComponent extends ComponentEx {
    * old path names a file again. When one does, such as after `b` became `c` and then `a` became `b`, a `b` in a note
    * may be right as it is, so that rename is left out.
    *
+   * Settings that cannot be read leave the record for the next load, because nothing says what to do with it.
+   *
    * @param leftoverRenames - The renames, oldest first.
    */
   private async finishRenames(leftoverRenames: readonly FileRename[]): Promise<void> {
@@ -191,7 +193,13 @@ export class RenameBatchComponent extends ComponentEx {
     try {
       if (leftoverRenames.length > 0) {
         // The handlers read the settings, and find the vault's files and what a path leads to.
-        await this.pluginSettingsComponent.whenLoadedFromFile();
+        try {
+          await this.pluginSettingsComponent.whenLoadedFromFile();
+        } catch {
+          // Never released. The settings component has reported the failure.
+          this.unfinishedRenamesComponent.hold();
+          return;
+        }
         await new Promise<void>((resolve) => {
           this.app.workspace.onLayoutReady(resolve);
         });
@@ -225,7 +233,9 @@ export class RenameBatchComponent extends ComponentEx {
    * one of them before the next rename.
    *
    * @param leftoverRenames - The renames, oldest first.
-   * @returns Old path to new path, without what is gone and without an old path that is taken again.
+   * @returns Old path to new path, without what is gone and without an old path that is taken again. A path that
+   * several files left in turn leads to itself, so it is neither rewritten nor taken for a file that only moved with
+   * its folder.
    */
   private getLeftoverBatch(leftoverRenames: readonly FileRename[]): ReadonlyMap<string, string> {
     const history = new RenameHistory({
@@ -234,6 +244,10 @@ export class RenameBatchComponent extends ComponentEx {
     });
     const renames = new Map<string, string>();
     for (const oldPath of history.getOldPaths()) {
+      if (history.isAmbiguous(oldPath)) {
+        renames.set(oldPath, oldPath);
+        continue;
+      }
       const currentPath = ensureNonNullable(history.getCurrentPath(oldPath));
       if (this.app.vault.getAbstractFileByPath(currentPath) && !this.app.vault.getAbstractFileByPath(oldPath)) {
         renames.set(oldPath, currentPath);
@@ -290,6 +304,10 @@ export class RenameBatchComponent extends ComponentEx {
 
   private async runHandlers(renames: ReadonlyMap<string, string>): Promise<void> {
     for (const handler of this.handlers) {
+      if (this.isUnloaded()) {
+        // The next load runs all of them, from the record.
+        return;
+      }
       await this.run({ files: undefined, handler, renames });
     }
   }
