@@ -486,7 +486,7 @@ describe('Moving a note with attachments', () => {
               renameLog.push(`+${String(Date.now() - renameStartTime)} ms ${oldPath} -> ${file.path}`);
             });
 
-            app.fileManager.renameFile(note, destinationNote).catch((error: unknown) => {
+            app.fileManager.renameFile(note, destinationNote).catch((error) => {
               context.renameError = error instanceof Error ? error.message : String(error);
             });
           },

@@ -123,7 +123,7 @@ describe('case-only folder rename', () => {
       });
 
       const renamed = await probeEmbeds({ isNewCaseExpected: true, start: true, timeoutInMilliseconds: RENAME_WAIT_IN_MS }).catch(
-        async (error: unknown) => {
+        async (error) => {
           const report = await evalInObsidian({
             async callback({ app, context, notePath }): Promise<string> {
               const note = app.vault.getFileByPath(notePath);
@@ -257,7 +257,7 @@ describe('case-only folder rename', () => {
             throw new Error(`Folder ${oldFolder} not found.`);
           }
           context.startedAt = Date.now();
-          app.fileManager.renameFile(folder, newFolder).catch((error: unknown) => {
+          app.fileManager.renameFile(folder, newFolder).catch((error) => {
             context.renameError = error instanceof Error ? error.message : String(error);
           });
         },

@@ -69,7 +69,7 @@ describe('Renaming a note', () => {
           .then(() => {
             renameOutcome = 'resolved';
           })
-          .catch((error: unknown) => {
+          .catch((error) => {
             renameOutcome = `rejected: ${String(error)}`;
           });
         await Promise.race([renamePromise, sleep(RENAME_SETTLE_IN_MILLISECONDS)]);

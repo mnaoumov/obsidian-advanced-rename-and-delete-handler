@@ -1,8 +1,5 @@
 import type { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/plugin-notice-component';
-import type {
-  App as AppOriginal,
-  PluginManifest
-} from 'obsidian';
+import type { PluginManifest } from 'obsidian';
 
 import { castTo } from '@mnaoumov/typescript-lib/object-utils';
 import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
@@ -31,7 +28,7 @@ let settings: PluginSettings;
 let showNotice: ReturnType<typeof vi.fn>;
 
 function createWarner(files: Record<string, string>, manifests: Record<string, Partial<PluginManifest>> = {}): SettingsPathWarner {
-  const app: AppOriginal = App.createConfigured__({ files }).asOriginalType__();
+  const app = App.createConfigured__({ files }).asOriginalType__();
   Object.assign(app.plugins, { manifests });
 
   return new SettingsPathWarner({

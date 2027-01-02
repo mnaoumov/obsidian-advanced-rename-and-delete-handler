@@ -230,7 +230,7 @@ export class UnfinishedRenamesComponent extends ComponentEx {
    * @param operation - The operation.
    */
   private async runStoreOperation(operation: () => Promise<void>): Promise<void> {
-    this.storeOperations = this.storeOperations.then(operation).catch((error: unknown) => {
+    this.storeOperations = this.storeOperations.then(operation).catch((error) => {
       console.warn('The record of renames whose links or paths are still being updated is not available. A rename that Obsidian is closed in the middle of will not be finished.', error);
     });
     await this.storeOperations;

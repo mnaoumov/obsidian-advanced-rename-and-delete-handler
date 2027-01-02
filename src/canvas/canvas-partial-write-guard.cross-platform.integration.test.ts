@@ -311,6 +311,7 @@ describe('Moving a partial canvas', () => {
             if (hasOwnMethod) {
               Object.assign(target, { [methodName]: originalMethod });
             } else {
+              // eslint-disable-next-line @typescript-eslint/no-unsafe-never -- `Object.hasOwn` narrows `target` to `never` here, but the method is inherited from the prototype.
               Reflect.deleteProperty(target, methodName);
             }
           });
