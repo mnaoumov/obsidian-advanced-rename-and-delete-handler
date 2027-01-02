@@ -6,7 +6,7 @@
  */
 
 /**
- * One rename of a file.
+ * One rename of a file, or of a folder in the record of the rename follow-ups.
  */
 export interface FileRename {
   /**
@@ -43,6 +43,11 @@ interface RenameHistoryConstructorParams {
  */
 export class RenameHistory {
   /**
+   * The old paths that files which are in different places now left in turn.
+   */
+  private readonly ambiguousOldPaths = new Set<string>();
+
+  /**
    * Where the file that left each old path is now. A path that several files left in turn leads to the last of them.
    */
   private readonly currentPaths = new Map<string, string>();
@@ -70,8 +75,11 @@ export class RenameHistory {
     for (const { newPath, oldPath } of [...params.renames].reverse()) {
       const currentPath = nextPaths.get(newPath) ?? params.followLaterRenames(newPath);
       nextPaths.set(oldPath, currentPath);
-      if (!this.currentPaths.has(oldPath)) {
+      const lastCurrentPath = this.currentPaths.get(oldPath);
+      if (lastCurrentPath === undefined) {
         this.currentPaths.set(oldPath, currentPath);
+      } else if (lastCurrentPath !== currentPath) {
+        this.ambiguousOldPaths.add(oldPath);
       }
     }
   }
@@ -103,5 +111,15 @@ export class RenameHistory {
    */
   public getOldPaths(): readonly string[] {
     return [...this.oldPaths];
+  }
+
+  /**
+   * Checks whether more than one file left a path, so nothing says which of them a text that names it means.
+   *
+   * @param oldPath - The path.
+   * @returns Whether more than one did.
+   */
+  public isAmbiguous(oldPath: string): boolean {
+    return this.ambiguousOldPaths.has(oldPath);
   }
 }

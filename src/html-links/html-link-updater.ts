@@ -82,7 +82,10 @@ export class HtmlLinkUpdater {
       }
     }
 
-    const oldPathsByNewPath = new Map([...fileRenames].map(([oldPath, newPath]) => [newPath, oldPath]));
+    const oldPathsByNewPath = new Map<string, readonly string[]>();
+    for (const [oldPath, newPath] of fileRenames) {
+      oldPathsByNewPath.set(newPath, [...(oldPathsByNewPath.get(newPath) ?? []), oldPath]);
+    }
     let rewrittenCount = 0;
     let rewrittenFileCount = 0;
 
@@ -92,8 +95,8 @@ export class HtmlLinkUpdater {
       }
 
       const lastSegments = await this.getLastSegments(note);
-      const oldNotePath = oldPathsByNewPath.get(note.path);
-      if (oldNotePath === undefined && [...lastSegments].every((segment) => !movedNames.has(segment))) {
+      const oldNotePaths = oldPathsByNewPath.get(note.path);
+      if (oldNotePaths === undefined && [...lastSegments].every((segment) => !movedNames.has(segment))) {
         return;
       }
 
@@ -102,7 +105,7 @@ export class HtmlLinkUpdater {
         const result = rewriteHtmlPathReferences(content, {
           existsNow: (path) => this.app.vault.getFileByPath(path) !== null,
           newNotePath: note.path,
-          oldNotePath: oldNotePath ?? note.path,
+          oldNotePaths: oldNotePaths ?? [note.path],
           renames: fileRenames,
           resolveNow: (linkpath, sourcePath) => this.app.metadataCache.getFirstLinkpathDest(linkpath, sourcePath)?.path ?? null,
           // The rewriter has just seen the file exist, in this same synchronous callback.

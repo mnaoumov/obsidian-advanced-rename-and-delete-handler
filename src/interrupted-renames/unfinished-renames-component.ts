@@ -14,6 +14,9 @@
  * {@link UnfinishedRenamesComponentConstructorParams.finishRenames}. An unload never clears the record: disabling the
  * plugin cuts the work short just like closing Obsidian does.
  *
+ * The follow-ups of a rename, which rewrite paths that are not links, keep a record of their own of the same kind
+ * (`RenameBatchComponent`).
+ *
  * The record is kept on the device and not in the vault. A synced file would make a second device start on a rename
  * the first one is still working on.
  */
@@ -228,7 +231,7 @@ export class UnfinishedRenamesComponent extends ComponentEx {
    */
   private async runStoreOperation(operation: () => Promise<void>): Promise<void> {
     this.storeOperations = this.storeOperations.then(operation).catch((error: unknown) => {
-      console.warn('The record of renames whose links are still being updated is not available. A rename that Obsidian is closed in the middle of will not be finished.', error);
+      console.warn('The record of renames whose links or paths are still being updated is not available. A rename that Obsidian is closed in the middle of will not be finished.', error);
     });
     await this.storeOperations;
   }
