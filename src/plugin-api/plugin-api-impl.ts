@@ -273,7 +273,7 @@ export class PluginApiImpl implements AdvancedRenameAndDeleteHandlerApi {
   private notifyBulkOperationListener(listener: BulkOperationListener, notification: BulkOperationEvent): void {
     try {
       // Catch rejected promises too: TypeScript permits an async function where a void callback is expected.
-      Promise.resolve(listener(Object.freeze(notification))).catch((error: unknown) => {
+      Promise.resolve(listener(Object.freeze(notification))).catch((error) => {
         console.error('Bulk operation observer failed.', error);
       });
     } catch (error) {

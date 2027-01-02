@@ -138,7 +138,7 @@ describe('folder delete backlink walks', () => {
             .then(() => {
               context.isDeleteSettled = true;
             })
-            .catch((error: unknown) => {
+            .catch((error) => {
               context.deleteError = error instanceof Error ? error.message : String(error);
             });
         },

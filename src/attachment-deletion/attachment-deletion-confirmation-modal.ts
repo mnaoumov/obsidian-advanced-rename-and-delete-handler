@@ -17,8 +17,7 @@ import {
 } from '@mnaoumov/obsidian-lib/modals/modal';
 import {
   ButtonComponent,
-  Setting,
-  ToggleComponent
+  Setting
 } from 'obsidian';
 
 /**
@@ -78,7 +77,7 @@ class AttachmentDeletionConfirmationModal extends ModalBase<readonly string[]> {
     for (const attachmentPath of this.attachmentPaths) {
       new Setting(listEl)
         .setName(attachmentPath)
-        .addToggle((toggle: ToggleComponent) => {
+        .addToggle((toggle) => {
           toggle.setValue(true);
           toggle.onChange((value) => {
             if (value) {

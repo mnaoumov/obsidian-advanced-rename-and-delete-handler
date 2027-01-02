@@ -106,7 +106,7 @@ it('moves the attachment folder of a folder note whose folder is renamed while i
           }
           const folder = app.vault.getFolderByPath(`${root}/d`);
           if (folder) {
-            app.fileManager.renameFile(folder, `${root}/e`).catch((error: unknown) => {
+            app.fileManager.renameFile(folder, `${root}/e`).catch((error) => {
               console.error(error);
             });
           }

@@ -66,7 +66,7 @@ export class AttachmentDeletionLog {
    * @returns The deletions, oldest first.
    */
   public getDeletions(): readonly AttachmentDeletion[] {
-    const deletions: unknown = this.app.loadLocalStorage(LOCAL_STORAGE_KEY);
+    const deletions = this.app.loadLocalStorage(LOCAL_STORAGE_KEY);
     return Array.isArray(deletions) ? deletions as AttachmentDeletion[] : [];
   }
 }

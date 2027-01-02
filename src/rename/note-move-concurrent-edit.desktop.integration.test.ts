@@ -444,7 +444,7 @@ describe('A note edited by another plugin while it is being moved', () => {
             });
           });
 
-          app.fileManager.renameFile(note, destinationNote).catch((error: unknown) => {
+          app.fileManager.renameFile(note, destinationNote).catch((error) => {
             context.renameError = error instanceof Error ? error.message : String(error);
           });
         },

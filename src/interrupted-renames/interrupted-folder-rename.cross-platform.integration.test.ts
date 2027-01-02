@@ -84,7 +84,7 @@ describe('a folder rename that the plugin is stopped in the middle of', () => {
           let writeCount = 0;
           Object.assign(app.vault, { process: processFirstOnly });
           // Not awaited: its link update never ends.
-          app.fileManager.renameFile(getFolder(oldFolder), newFolder).catch((error: unknown) => {
+          app.fileManager.renameFile(getFolder(oldFolder), newFolder).catch((error) => {
             console.warn('The interrupted rename ended.', error);
           });
           await waitUntil({

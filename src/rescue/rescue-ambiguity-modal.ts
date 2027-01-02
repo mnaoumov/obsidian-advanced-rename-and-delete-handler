@@ -27,8 +27,7 @@ import { invokeAsyncSafely } from '@mnaoumov/typescript-lib/async';
 import { assertNever } from '@mnaoumov/typescript-lib/type-guards';
 import {
   ButtonComponent,
-  Setting,
-  ToggleComponent
+  Setting
 } from 'obsidian';
 
 import { getDisambiguatedNoteLabels } from './note-path-labels.ts';
@@ -129,7 +128,7 @@ class RescueAmbiguityModal extends ModalBase<RescueAmbiguityDecision> {
 
     new Setting(this.contentEl)
       .setName('Use the same answer for the rest of this deletion')
-      .addToggle((toggle: ToggleComponent) => {
+      .addToggle((toggle) => {
         toggle.setValue(false);
         toggle.onChange((value) => {
           this.shouldUseSameActionForRest = value;

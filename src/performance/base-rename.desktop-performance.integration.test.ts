@@ -202,7 +202,7 @@ describe('base rename', () => {
           if (!base) {
             throw new Error(`Base ${basePath} not found.`);
           }
-          app.fileManager.renameFile(base, renamedBasePath).catch((error: unknown) => {
+          app.fileManager.renameFile(base, renamedBasePath).catch((error) => {
             context.renameError = error instanceof Error ? error.message : String(error);
           });
         },

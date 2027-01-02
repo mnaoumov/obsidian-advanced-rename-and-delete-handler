@@ -216,7 +216,7 @@ describe('folder rename backlink walks', () => {
           if (!folder) {
             throw new Error(`Folder ${movedFolder} not found.`);
           }
-          app.fileManager.renameFile(folder, renamedFolder).catch((error: unknown) => {
+          app.fileManager.renameFile(folder, renamedFolder).catch((error) => {
             context.renameError = error instanceof Error ? error.message : String(error);
           });
         },

@@ -195,7 +195,7 @@ async function moveNote(fromPath: string, toPath: string, pictureToPath: string)
         throw new Error(`${notePath} is not in the vault.`);
       }
       // Fired, not awaited: the poll proves the move and the handler's follow-up both finished.
-      app.fileManager.renameFile(note, newPath).catch((error: unknown) => {
+      app.fileManager.renameFile(note, newPath).catch((error) => {
         console.error(error);
       });
     },
