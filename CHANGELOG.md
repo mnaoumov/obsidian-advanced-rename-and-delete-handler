@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## 3.11.0
+
+This release has 3 new features, 3 fixes, 1 improvement and 1 documentation change. 6 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### New
+
+- **rename:** finish on load the follow-ups of an interrupted rename
+- **rename:** finish on load the links of an interrupted rename
+- **deletion:** name the attachments deleted with a note, and list them later
+
+### Fixed
+
+- **rename:** rewrite the links of a note moved with its attachment folder outside Obsidian
+- **deletion:** show one notice per folder deletion, also when a cleanup fails
+- **deletion:** delete the attachments of a note when another plugin wrapped `trashFile` first
+
+### Improved
+
+- **rename:** check each path against the exclude settings once per folder rename
+
+### Documentation
+
+- **agents:** split AGENTS.md into topic files read on demand
+
 ## 3.10.1
 
 > [!WARNING]
