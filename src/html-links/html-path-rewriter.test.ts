@@ -151,6 +151,13 @@ describe('rewriteHtmlPathReferences', () => {
       })).toBe('<img src="z.png">');
     });
 
+    it('should rewrite it when several old paths of one file match', () => {
+      expect(rewrite('<img src="old.png">', {
+        filesNow: ['notes/note.md', 'c/new.png'],
+        renames: { 'a/old.png': 'c/new.png', 'b/old.png': 'c/new.png' }
+      })).toBe('<img src="new.png">');
+    });
+
     it('should leave it when several match and none is in the note folder', () => {
       expect(rewrite('<img src="x.png">', {
         filesNow: ['notes/note.md', 'a/y.png', 'b/z.png'],

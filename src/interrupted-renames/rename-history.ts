@@ -6,7 +6,7 @@
  */
 
 /**
- * One rename of a file.
+ * One rename of a file, or of a folder in the record of the rename follow-ups.
  */
 export interface FileRename {
   /**

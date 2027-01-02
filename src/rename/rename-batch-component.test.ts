@@ -4,7 +4,10 @@ import type {
   TAbstractFile,
   TFile
 } from 'obsidian';
-import type { MockInstance } from 'vitest';
+import type {
+  Mock,
+  MockInstance
+} from 'vitest';
 
 import {
   noop,
@@ -20,8 +23,12 @@ import {
   vi
 } from 'vitest';
 
+import type { FileRename } from '../interrupted-renames/rename-history.ts';
+import type { UnfinishedRenamesStore } from '../interrupted-renames/unfinished-renames-component.ts';
+import type { PluginSettingsComponent } from '../settings/plugin-settings-component.ts';
 import type { RenameBatchHandler } from './rename-batch-component.ts';
 
+import { PluginSettings } from '../settings/plugin-settings.ts';
 import {
   RENAME_BATCH_DELAY_IN_MILLISECONDS,
   RenameBatchComponent,
@@ -35,8 +42,34 @@ interface Deferred<T> {
 
 type RenameListener = (file: TAbstractFile, oldPath: string) => void;
 
+vi.mock('@mnaoumov/obsidian-lib/metadata-cache', () => ({
+  ensureMetadataCacheReady: noopAsync
+}));
+
 let files: TAbstractFile[];
+let layoutReadyCallbacks: (() => void)[] | null;
 let listeners: RenameListener[];
+let records: Map<string, unknown>;
+let settings: PluginSettings;
+
+/**
+ * Stands in for the device-local store, which outlives the component like the real one outlives the plugin.
+ */
+const store: UnfinishedRenamesStore = {
+  async clear(): Promise<void> {
+    await noopAsync();
+    records.clear();
+  },
+  close: noop,
+  async entries(): Promise<[string, unknown][]> {
+    await noopAsync();
+    return [...records];
+  },
+  async set(key, value): Promise<void> {
+    await noopAsync();
+    records.set(key, value);
+  }
+};
 
 function createComponent(handlers: readonly RenameBatchHandler[]): RenameBatchComponent {
   const app = castTo<App>({
@@ -47,9 +80,23 @@ function createComponent(handlers: readonly RenameBatchHandler[]): RenameBatchCo
         listeners.push(listener);
         return castTo<EventRef>({});
       }
+    },
+    workspace: {
+      onLayoutReady: (callback: () => void): void => {
+        if (layoutReadyCallbacks) {
+          layoutReadyCallbacks.push(callback);
+        } else {
+          callback();
+        }
+      }
     }
   });
-  const component = new RenameBatchComponent({ app, handlers });
+  const component = new RenameBatchComponent({
+    app,
+    handlers,
+    openStore: (): Promise<UnfinishedRenamesStore> => Promise.resolve(store),
+    pluginSettingsComponent: castTo<PluginSettingsComponent>({ settings, whenLoadedFromFile: noopAsync })
+  });
   component.load();
   return component;
 }
@@ -67,15 +114,41 @@ function createDeferred<T>(): Deferred<T> {
   return { promise, resolve: resolvePromise };
 }
 
+/**
+ * Creates a handler that has nothing to come back to.
+ *
+ * @returns The handler.
+ */
+function createHandler(): Mock<RenameBatchHandler> {
+  return vi.fn<RenameBatchHandler>().mockResolvedValue([]);
+}
+
 function fireRename(oldPath: string, newPath: string): void {
   for (const listener of listeners) {
     listener(castTo<TAbstractFile>({ path: newPath }), oldPath);
   }
 }
 
+/**
+ * Leaves files at these paths, and nowhere else.
+ *
+ * @param paths - The paths.
+ */
+function setFiles(...paths: readonly string[]): void {
+  files = paths.map((path) => castTo<TAbstractFile>({ path }));
+}
+
+async function settle(): Promise<void> {
+  await vi.advanceTimersByTimeAsync(0);
+}
+
 beforeEach(() => {
   files = [];
+  layoutReadyCallbacks = null;
   listeners = [];
+  records = new Map();
+  settings = new PluginSettings();
+  settings.shouldUpdateFrontmatterPaths = true;
   vi.useFakeTimers();
 });
 
@@ -231,6 +304,135 @@ describe('RenameBatchComponent', () => {
 
       expect(handler).toHaveBeenCalledOnce();
       expect(warn).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('when a batch is cut short', () => {
+    async function cutShort(...renames: readonly FileRename[]): Promise<void> {
+      const component = createComponent([createHandler()]);
+      for (const { newPath, oldPath } of renames) {
+        fireRename(oldPath, newPath);
+      }
+      component.unload();
+      listeners = [];
+      await settle();
+    }
+
+    it('should hand it on when the plugin loads again, once', async () => {
+      await cutShort({ newPath: 'new', oldPath: 'old' }, { newPath: 'new/a.md', oldPath: 'old/a.md' });
+      setFiles('new', 'new/a.md');
+      const handler = createHandler();
+      createComponent([handler]);
+      await settle();
+
+      expect(handler.mock.calls).toEqual([[new Map([['old', 'new'], ['old/a.md', 'new/a.md']])]]);
+      expect(records.size).toBe(0);
+    });
+
+    it.each(['shouldUpdateBasesReferences', 'shouldUpdateFrontmatterPaths', 'shouldUpdateHtmlLinks', 'shouldWarnAboutPathsInSettings'] as const)('should write it down with only %s on', async (key) => {
+      settings = new PluginSettings();
+      settings[key] = true;
+      await cutShort({ newPath: 'b', oldPath: 'a' });
+
+      expect(records.size).toBe(1);
+    });
+
+    it('should write nothing down with every follow-up off', async () => {
+      settings = new PluginSettings();
+      await cutShort({ newPath: 'b', oldPath: 'a' });
+
+      expect(records.size).toBe(0);
+    });
+
+    it('should name every path a file had, because any of them may have been written', async () => {
+      await cutShort({ newPath: 'b', oldPath: 'a' }, { newPath: 'c', oldPath: 'b' });
+      setFiles('c');
+      const handler = createHandler();
+      createComponent([handler]);
+      await settle();
+
+      expect(handler).toHaveBeenCalledWith(new Map([['a', 'c'], ['b', 'c']]));
+    });
+
+    it('should leave out a path that is taken again, and a file that is gone', async () => {
+      await cutShort({ newPath: 'c', oldPath: 'b' }, { newPath: 'b', oldPath: 'a' }, { newPath: 'e', oldPath: 'd' });
+      setFiles('b', 'c');
+      const handler = createHandler();
+      createComponent([handler]);
+      await settle();
+
+      expect(handler).toHaveBeenCalledExactlyOnceWith(new Map([['a', 'b']]));
+    });
+
+    it('should run no handler when nothing of it is left to do', async () => {
+      await cutShort({ newPath: 'b', oldPath: 'a' });
+      const handler = createHandler();
+      createComponent([handler]);
+      await settle();
+
+      expect(handler).not.toHaveBeenCalled();
+      expect(records.size).toBe(0);
+    });
+
+    it('should wait for the layout, and follow the files renamed meanwhile', async () => {
+      await cutShort({ newPath: 'b', oldPath: 'a' });
+      const callbacks: (() => void)[] = [];
+      layoutReadyCallbacks = callbacks;
+      const handler = createHandler();
+      createComponent([handler]);
+      await settle();
+      fireRename('x', 'y');
+      fireRename('b', 'c');
+      await vi.advanceTimersByTimeAsync(RENAME_BATCH_DELAY_IN_MILLISECONDS);
+      expect(handler.mock.calls).toEqual([[new Map([['b', 'c'], ['x', 'y']])]]);
+
+      setFiles('c', 'y');
+      for (const callback of callbacks) {
+        callback();
+      }
+      await settle();
+
+      expect(handler).toHaveBeenCalledTimes(2);
+      expect(handler).toHaveBeenLastCalledWith(new Map([['a', 'c']]));
+      expect(records.size).toBe(0);
+    });
+
+    it('should keep it when the plugin unloads again before the layout is ready', async () => {
+      await cutShort({ newPath: 'b', oldPath: 'a' });
+      setFiles('b');
+      const callbacks: (() => void)[] = [];
+      layoutReadyCallbacks = callbacks;
+      const handler = createHandler();
+      const component = createComponent([handler]);
+      await settle();
+      component.unload();
+      for (const callback of callbacks) {
+        callback();
+      }
+      await settle();
+
+      expect(handler).not.toHaveBeenCalled();
+      expect(records.size).toBe(1);
+    });
+
+    it('should keep the record while a handler works, and while files wait for another run', async () => {
+      const note = castTo<TFile>({ path: 'note.md' });
+      files = [note];
+      const warn = vi.spyOn(console, 'warn').mockImplementation(noop);
+      const result = createDeferred<readonly TFile[]>();
+      createComponent([vi.fn<RenameBatchHandler>().mockReturnValueOnce(result.promise).mockResolvedValue([])]);
+      await settle();
+      fireRename('a', 'b');
+      await vi.advanceTimersByTimeAsync(RENAME_BATCH_DELAY_IN_MILLISECONDS);
+      expect(records.size).toBe(1);
+
+      result.resolve([note]);
+      await settle();
+      expect(records.size).toBe(1);
+
+      await vi.advanceTimersByTimeAsync(TIMED_OUT_FILES_DELAY_IN_MILLISECONDS);
+      expect(records.size).toBe(0);
+      warn.mockRestore();
     });
   });
 

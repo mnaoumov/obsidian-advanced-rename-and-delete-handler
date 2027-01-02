@@ -149,7 +149,9 @@ function findOldTarget(linkpath: string, context: HtmlPathRewriteContext): null 
   }
 
   const matches = [...context.renames.keys()].filter((oldPath) => isLinkpathSuffix(linkpath, oldPath));
-  const match = matches.length === 1 ? matches[0] : matches.find((oldPath) => getFolder(oldPath) === oldFolder);
+  // Several old paths can be of one file, renamed more than once before an interruption.
+  const isOneFile = new Set(matches.map((oldPath) => context.renames.get(oldPath))).size === 1;
+  const match = isOneFile ? matches[0] : matches.find((oldPath) => getFolder(oldPath) === oldFolder);
   return match === undefined ? null : { path: match, style: 'shortest' };
 }
 

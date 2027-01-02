@@ -11,11 +11,13 @@ import { PluginConflictSeverity } from '@mnaoumov/obsidian-lib/components/plugin
 import { PluginSettingsTabComponent } from '@mnaoumov/obsidian-lib/components/plugin-settings-tab-component';
 import { RmdirGuardComponent } from '@mnaoumov/obsidian-lib/components/rmdir-guard-component';
 import { PluginDataHandler } from '@mnaoumov/obsidian-lib/data-handler';
+import { LocalDataStore } from '@mnaoumov/obsidian-lib/data-stores/local-data-store';
 import { PluginBase } from '@mnaoumov/obsidian-lib/plugin/plugin';
 import { PluginEventSourceImpl } from '@mnaoumov/obsidian-lib/plugin/plugin-event-source';
 import { normalizeOptionalProperties } from '@mnaoumov/typescript-lib/object-utils';
 
 import type { AttachmentDeletion } from './attachment-deletion/attachment-deletion-log.ts';
+import type { UnfinishedRenamesStore } from './interrupted-renames/unfinished-renames-component.ts';
 import type { RenameDeleteHandlerSettings } from './rename-delete-handler/rename-delete-handler-component.ts';
 
 import { showAttachmentDeletionLogModal } from './attachment-deletion/attachment-deletion-log-modal.ts';
@@ -123,6 +125,11 @@ const RENAME_DELETE_HANDLER_OWNERS: readonly RenameDeleteHandlerOwner[] = [
     pluginName: 'Frontmatter Markdown Links'
   }
 ];
+
+/**
+ * Names the record of renames whose follow-ups are not done, and the version of its shape.
+ */
+const UNFINISHED_RENAME_FOLLOW_UPS_STORE_ID = 'unfinished-rename-follow-ups-v1';
 
 export class Plugin extends PluginBase {
   private pluginApi: null | PluginApiImpl = null;
@@ -332,7 +339,9 @@ export class Plugin extends PluginBase {
           basesReferenceUpdater.handleRenames.bind(basesReferenceUpdater),
           frontmatterPathUpdater.handleRenames.bind(frontmatterPathUpdater),
           settingsPathWarner.handleRenames.bind(settingsPathWarner)
-        ]
+        ],
+        openStore: (): Promise<UnfinishedRenamesStore> => LocalDataStore.open({ pluginId: this.manifest.id, storeId: UNFINISHED_RENAME_FOLLOW_UPS_STORE_ID, vaultId: this.app.appId }),
+        pluginSettingsComponent
       })
     );
 
